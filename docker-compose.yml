@@ -3,10 +3,13 @@ services:
     build: ./backend
     ports: ["8000:8000"]
     environment:
-      DATABASE_PATH: /data/cloudpulse.db
+      DATABASE_URL: sqlite:////data/cloudpulse.db
+      CLOUDPULSE_SECRET_KEY: local-development-secret-change-me
       CORS_ORIGINS: http://localhost:5173
+      ENABLE_HOST_METRICS: "1"
     volumes:
       - cloudpulse-data:/data
+
   frontend:
     image: node:20-alpine
     working_dir: /app
@@ -18,5 +21,27 @@ services:
     environment:
       VITE_API_URL: http://localhost:8000
     depends_on: [backend]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on: [backend]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+
 volumes:
   cloudpulse-data:
+  grafana-data:

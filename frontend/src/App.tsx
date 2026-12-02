@@ -1,24 +1,1059 @@
-import {useEffect,useMemo,useState} from 'react';
-import {Activity,Cpu,HardDrive,MemoryStick,Network,ShieldCheck,RefreshCw,Server,AlertTriangle,Clock3,Gauge} from 'lucide-react';
-import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
-const API=import.meta.env.VITE_API_URL||'http://localhost:8000';
-type Metrics={timestamp:string;cpu:number;memory:number;disk:number;network_sent:number;network_recv:number;uptime_seconds:number};
-type Alert={id:number;timestamp:string;severity:string;metric:string;message:string};
-type Anomaly={id:number;timestamp:string;metric:string;value:number;reason:string};
-function uptime(s:number){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return `${d}d ${h}h ${m}m`}
-function MetricCard({title,value,icon:Icon,sub}:{title:string;value:number;icon:any;sub:string}){const color=value>=90?'#fb7185':value>=75?'#fbbf24':'#6ee7b7';return <div className="metric card"><div className="metric-top"><span>{title}</span><span className="metric-icon"><Icon size={18}/></span></div><div className="metric-value">{value.toFixed(1)}<small>%</small></div><div className="meter"><span style={{width:`${Math.min(value,100)}%`,background:color}}/></div><div className="muted tiny">{sub}</div></div>}
-export default function App(){
- const [metrics,setMetrics]=useState<Metrics|null>(null),[history,setHistory]=useState<Metrics[]>([]),[alerts,setAlerts]=useState<Alert[]>([]),[anomalies,setAnomalies]=useState<Anomaly[]>([]),[error,setError]=useState(''),[updated,setUpdated]=useState(''),[busy,setBusy]=useState(false);
- async function refresh(){setBusy(true);try{const [m,h,a,n]=await Promise.all([fetch(`${API}/api/metrics/current`),fetch(`${API}/api/metrics/history?minutes=60`),fetch(`${API}/api/alerts`),fetch(`${API}/api/anomalies`)]);if(!m.ok||!h.ok||!a.ok||!n.ok)throw new Error('API returned an error. Check that the backend is running.');setMetrics(await m.json());setHistory(await h.json());setAlerts(await a.json());setAnomalies(await n.json());setUpdated(new Date().toLocaleTimeString());setError('')}catch(e){setError(e instanceof Error?e.message:'Unable to connect to CloudPulse API.')}finally{setBusy(false)}}
- useEffect(()=>{refresh();const id=setInterval(refresh,5000);return()=>clearInterval(id)},[]);
- const chart=useMemo(()=>history.map(x=>({...x,time:new Date(x.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})})),[history]);
- return <main className="shell"><header className="topbar"><div className="brand"><div className="brandmark"><Activity size={22}/></div><div><b>CloudPulse</b><span>INFRASTRUCTURE OBSERVABILITY</span></div></div><div className="top-actions"><span className="live"><i/> LIVE MONITORING</span><button className="refresh" onClick={refresh} disabled={busy}><RefreshCw size={15}/> Refresh</button></div></header>
- <section className="intro"><div><div className="eyebrow">OVERVIEW / HOST METRICS</div><h1>Infrastructure <em>health</em></h1><p>Monitor system performance, detect anomalies and stay ahead of infrastructure issues.</p></div><div className="host"><Server size={16}/><span>Local monitoring agent</span><b className={metrics?'ok':'offline'}>{metrics?'CONNECTED':'CONNECTING'}</b></div></section>
- {error&&<div className="error"><AlertTriangle size={17}/>{error}<span>Start the FastAPI backend on port 8000.</span></div>}
- <div className="section-head"><h2>Resource utilization</h2><span>Updated {updated||'—'} · Auto-refresh 5s</span></div>
- <section className="metrics-grid"><MetricCard title="CPU Usage" value={metrics?.cpu||0} icon={Cpu} sub="Processor utilization"/><MetricCard title="Memory Usage" value={metrics?.memory||0} icon={MemoryStick} sub="Physical memory utilization"/><MetricCard title="Disk Usage" value={metrics?.disk||0} icon={HardDrive} sub="Root filesystem utilization"/><div className="metric card network"><div className="metric-top"><span>Network I/O</span><span className="metric-icon"><Network size={18}/></span></div><div className="net-values"><div><small>↑ SENT</small><b>{(metrics?.network_sent||0).toFixed(2)} <small>MB</small></b></div><div><small>↓ RECEIVED</small><b>{(metrics?.network_recv||0).toFixed(2)} <small>MB</small></b></div></div><div className="muted tiny">Cumulative network counters</div></div></section>
- <section className="content-grid"><div className="card chart-card"><div className="card-heading"><div><h2>Performance timeline</h2><p>Resource utilization over the last hour</p></div><span className="legend"><i className="cpu-dot"/> CPU <i className="mem-dot"/> Memory <i className="disk-dot"/> Disk</span></div><div className="chart">{chart.length?<ResponsiveContainer width="100%" height="100%"><AreaChart data={chart}><defs><linearGradient id="cpuFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6ee7b7" stopOpacity={.25}/><stop offset="95%" stopColor="#6ee7b7" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3e" strokeDasharray="3 5"/><XAxis dataKey="time" tick={{fill:'#7f8da5',fontSize:10}} minTickGap={35}/><YAxis domain={[0,100]} tick={{fill:'#7f8da5',fontSize:10}}/><Tooltip contentStyle={{background:'#101a2b',border:'1px solid #29364b',borderRadius:10,color:'#e7edf7'}}/><Area type="monotone" dataKey="cpu" name="CPU" stroke="#6ee7b7" fill="url(#cpuFill)" strokeWidth={2} dot={false}/><Area type="monotone" dataKey="memory" name="Memory" stroke="#7aa7ff" fill="transparent" strokeWidth={2} dot={false}/><Area type="monotone" dataKey="disk" name="Disk" stroke="#c4a7ff" fill="transparent" strokeWidth={2} dot={false}/></AreaChart></ResponsiveContainer>:<div className="empty"><Activity size={24}/>Collecting metrics…</div>}</div></div>
- <div className="card status-card"><div className="card-heading"><div><h2>System status</h2><p>Current host information</p></div><ShieldCheck color="#6ee7b7"/></div><div className="status-row"><span>Agent status</span><b className="status-good">● Operational</b></div><div className="status-row"><span>System uptime</span><b>{metrics?uptime(metrics.uptime_seconds):'—'}</b></div><div className="status-row"><span>Samples collected</span><b>{history.length}</b></div><div className="status-row"><span>Recent alerts</span><b>{alerts.length}</b></div><div className="status-row"><span>Anomalies detected</span><b>{anomalies.length}</b></div><div className="uptime-note"><Gauge size={16}/> Metrics come from the machine running the agent.</div></div></section>
- <section className="bottom-grid"><div className="card"><div className="card-heading"><div><h2>Recent alerts</h2><p>Threshold-based resource warnings</p></div><AlertTriangle color="#fbbf24"/></div>{alerts.length?<div className="event-list">{alerts.slice(0,6).map(a=><div className="event" key={a.id}><span className={`severity ${a.severity}`}/><div><b>{a.metric.toUpperCase()} threshold exceeded</b><p>{a.message}</p><small>{new Date(a.timestamp).toLocaleString()}</small></div></div>)}</div>:<div className="empty small-empty"><ShieldCheck size={20}/>No threshold alerts recorded.</div>}</div><div className="card"><div className="card-heading"><div><h2>Anomaly detection</h2><p>Unusual readings vs recent baseline</p></div><Activity color="#c4a7ff"/></div>{anomalies.length?<div className="event-list">{anomalies.slice(0,6).map(a=><div className="event" key={a.id}><span className="severity anomaly"/><div><b>{a.metric.toUpperCase()} anomaly · {a.value}%</b><p>{a.reason}</p><small>{new Date(a.timestamp).toLocaleString()}</small></div></div>)}</div>:<div className="empty small-empty"><Clock3 size={20}/>Building baseline. Detection needs at least 8 samples.</div>}</div></section>
- <footer><span>CloudPulse <b>v1.0.0</b></span><span>Built for observability · <a href={`${API}/docs`} target="_blank" rel="noreferrer">API documentation ↗</a></span></footer></main>
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Cpu,
+  Gauge,
+  HardDrive,
+  Loader2,
+  LogOut,
+  Mail,
+  MemoryStick,
+  Network,
+  Play,
+  Plus,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Timer,
+  Trash2,
+  TrendingUp,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+type User = { id: number; email: string; display_name: string; role: string };
+type TokenResponse = { access_token: string; token_type: string; user: User };
+type MonitorStatus = 'up' | 'down' | 'unknown';
+type Monitor = {
+  id: number;
+  name: string;
+  url: string;
+  method: string;
+  expected_status: number;
+  interval_seconds: number;
+  timeout_seconds: number;
+  active: boolean;
+  status: MonitorStatus;
+  uptime_ratio: number | null;
+  checks: number;
+  successes: number;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  last_checked_at: string | null;
+  last_status_code: number | null;
+  last_response_ms: number | null;
+  last_error: string | null;
+  consecutive_failures: number;
+  open_incident: Incident | null;
+  created_at: string;
+};
+type Check = {
+  id: number;
+  ok: boolean;
+  status_code: number | null;
+  response_ms: number | null;
+  error: string | null;
+  redirect_count: number;
+  final_url: string | null;
+  triggered_by: string;
+  checked_at: string;
+};
+type Incident = {
+  id: number;
+  monitor_id: number;
+  monitor: string | null;
+  status: string;
+  cause: string;
+  failure_count: number;
+  started_at: string;
+  resolved_at: string | null;
+};
+type Anomaly = {
+  id: number;
+  monitor_id: number;
+  monitor: string | null;
+  value: number;
+  baseline: number;
+  zscore: number;
+  reason: string;
+  created_at: string;
+};
+type Stats = {
+  monitors: number;
+  active_monitors: number;
+  up: number;
+  down: number;
+  unknown: number;
+  checks_24h: number;
+  uptime_ratio: number | null;
+  avg_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  open_incidents: number;
+  anomalies_24h: number;
+};
+type HostMetrics = {
+  timestamp: string;
+  cpu: number;
+  memory: number;
+  disk: number;
+  network_sent: number;
+  network_recv: number;
+  uptime_seconds: number;
+};
+type SystemState = { enabled: boolean; available?: boolean; metrics: HostMetrics | null; samples?: HostMetrics[] };
+
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(`${API}${path}`, { ...init, headers });
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!response.ok) {
+    const payload = data as { detail?: unknown } | null;
+    let detail = payload && typeof payload === 'object' ? payload.detail : null;
+    if (Array.isArray(detail)) detail = detail.map((item: { msg?: string }) => item.msg).join(', ');
+    throw new ApiError(typeof detail === 'string' ? detail : `Request failed (HTTP ${response.status})`, response.status);
+  }
+  return data as T;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+function formatPercent(value: number | null | undefined): string {
+  return value == null ? '—' : `${value.toFixed(1)}%`;
+}
+
+function formatMs(value: number | null | undefined): string {
+  return value == null ? '—' : `${value.toFixed(0)} ms`;
+}
+
+function formatTime(value: string | null | undefined): string {
+  return value ? new Date(value).toLocaleString() : 'Never';
+}
+
+function formatUptime(seconds: number): string {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${days}d ${hours}h ${minutes}m`;
+}
+
+const emptyStats: Stats = {
+  monitors: 0,
+  active_monitors: 0,
+  up: 0,
+  down: 0,
+  unknown: 0,
+  checks_24h: 0,
+  uptime_ratio: null,
+  avg_latency_ms: null,
+  p95_latency_ms: null,
+  open_incidents: 0,
+  anomalies_24h: 0,
+};
+
+function AuthView({ onAuthenticated }: { onAuthenticated: (token: string, user: User) => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const result =
+        mode === 'login'
+          ? await request<TokenResponse>('/api/auth/login/json', null, {
+              method: 'POST',
+              body: JSON.stringify({ email, password }),
+            })
+          : await request<TokenResponse>('/api/auth/register', null, {
+              method: 'POST',
+              body: JSON.stringify({ email, display_name: displayName, password }),
+            });
+      onAuthenticated(result.access_token, result.user);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-shell">
+      <section className="auth-hero">
+        <div className="brand">
+          <div className="brandmark">
+            <Activity size={22} />
+          </div>
+          <div>
+            <b>CloudPulse</b>
+            <span>SYNTHETIC MONITORING</span>
+          </div>
+        </div>
+        <div className="auth-copy">
+          <div className="eyebrow">UPTIME · LATENCY · INCIDENTS</div>
+          <h1>
+            Know before your users <em>do.</em>
+          </h1>
+          <p>
+            Monitor any HTTP service, record response times, group repeated failures into incidents and explain latency
+            anomalies with a rolling z-score.
+          </p>
+          <ul className="feature-list">
+            <li>
+              <ShieldCheck size={16} /> SSRF-safe checks with per-hop private-network blocking
+            </li>
+            <li>
+              <TrendingUp size={16} /> Uptime, p50/p95 latency and 24-hour reliability summaries
+            </li>
+            <li>
+              <Zap size={16} /> Prometheus metrics and a scheduled check endpoint
+            </li>
+          </ul>
+        </div>
+        <div className="auth-meta">FastAPI · PostgreSQL · React · Prometheus</div>
+      </section>
+
+      <section className="auth-card">
+        <div className="auth-tabs">
+          <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')} type="button">
+            Sign in
+          </button>
+          <button className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')} type="button">
+            Create account
+          </button>
+        </div>
+        <h2>{mode === 'login' ? 'Analyst access' : 'Create your workspace'}</h2>
+        <p className="muted">
+          {mode === 'login'
+            ? 'Sign in to view monitors, incidents and latency trends.'
+            : 'The first registered account becomes the workspace administrator.'}
+        </p>
+        {error && (
+          <div className="error">
+            <AlertTriangle size={17} /> {error}
+          </div>
+        )}
+        <form onSubmit={submit}>
+          {mode === 'register' && (
+            <label className="field">
+              <span>Display name</span>
+              <input
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="Alex Analyst"
+                autoComplete="name"
+                minLength={1}
+                required
+              />
+            </label>
+          )}
+          <label className="field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="analyst@example.com"
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="At least 8 characters"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={8}
+              required
+            />
+          </label>
+          <button className="btn primary wide" disabled={busy}>
+            {busy ? (
+              <>
+                <Loader2 size={16} className="spin" /> Please wait…
+              </>
+            ) : mode === 'login' ? (
+              <>
+                <Mail size={16} /> Sign in
+              </>
+            ) : (
+              <>
+                <Plus size={16} /> Create account
+              </>
+            )}
+          </button>
+        </form>
+        <p className="auth-note">
+          Demo deployments may disable registration after the first administrator is created.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function StatusPill({ status }: { status: MonitorStatus }) {
+  return <span className={`status-pill ${status}`}>{status === 'unknown' ? 'PENDING' : status.toUpperCase()}</span>;
+}
+
+function StatCard({
+  label,
+  value,
+  sub,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  icon: typeof Activity;
+  tone: 'good' | 'bad' | 'warn' | 'neutral';
+}) {
+  return (
+    <div className={`stat card ${tone}`}>
+      <div className="stat-top">
+        <span>{label}</span>
+        <span className="stat-icon">
+          <Icon size={17} />
+        </span>
+      </div>
+      <div className="stat-value">{value}</div>
+      <div className="muted tiny">{sub}</div>
+    </div>
+  );
+}
+
+function HostCard({ label, value, sub, icon: Icon }: { label: string; value: string; sub: string; icon: typeof Cpu }) {
+  return (
+    <div className="card host-card">
+      <div className="stat-top">
+        <span>{label}</span>
+        <span className="stat-icon">
+          <Icon size={17} />
+        </span>
+      </div>
+      <div className="stat-value">{value}</div>
+      <div className="muted tiny">{sub}</div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('cloudpulse_token'));
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cloudpulse_user') || 'null') as User | null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [monitors, setMonitors] = useState<Monitor[]>([]);
+  const [stats, setStats] = useState<Stats>(emptyStats);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
+  const [system, setSystem] = useState<SystemState | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [checks, setChecks] = useState<Check[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyAll, setBusyAll] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newMethod, setNewMethod] = useState<'GET' | 'HEAD'>('GET');
+  const [newExpected, setNewExpected] = useState('200');
+  const [newTimeout, setNewTimeout] = useState('10');
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('cloudpulse_token');
+    localStorage.removeItem('cloudpulse_user');
+    setToken(null);
+    setUser(null);
+    setMonitors([]);
+    setStats(emptyStats);
+    setIncidents([]);
+    setAnomalies([]);
+    setChecks([]);
+    setSystem(null);
+  }, []);
+
+  const handleFailure = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        logout();
+        return;
+      }
+      setError(errorMessage(err));
+    },
+    [logout],
+  );
+
+  const loadChecks = useCallback(
+    async (monitorId: number) => {
+      if (!token) return;
+      try {
+        const data = await request<Check[]>(`/api/monitors/${monitorId}/checks?limit=60`, token);
+        setChecks(data);
+      } catch (err) {
+        handleFailure(err);
+      }
+    },
+    [token, handleFailure],
+  );
+
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!token) return;
+      if (!silent) setLoading(true);
+      try {
+        const [monitorData, statData, incidentData, anomalyData] = await Promise.all([
+          request<Monitor[]>('/api/monitors', token),
+          request<Stats>('/api/stats', token),
+          request<Incident[]>('/api/incidents?limit=20', token),
+          request<Anomaly[]>('/api/anomalies?limit=20', token),
+        ]);
+        setMonitors(monitorData);
+        setStats(statData);
+        setIncidents(incidentData);
+        setAnomalies(anomalyData);
+        setSelectedId((current) => (current && monitorData.some((item) => item.id === current) ? current : monitorData[0]?.id ?? null));
+        setError('');
+
+        const systemState = await request<SystemState>('/api/system/current', token).catch(() => null);
+        if (systemState) {
+          let samples: HostMetrics[] = [];
+          if (systemState.enabled && systemState.available) {
+            const history = await request<{ enabled: boolean; samples: HostMetrics[] }>(
+              '/api/system/history?minutes=60',
+              token,
+            ).catch(() => null);
+            if (history) samples = history.samples;
+          }
+          setSystem({ ...systemState, samples });
+        }
+      } catch (err) {
+        handleFailure(err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token, handleFailure],
+  );
+
+  useEffect(() => {
+    if (token) loadAll();
+  }, [token, loadAll]);
+
+  useEffect(() => {
+    if (token && selectedId) loadChecks(selectedId);
+  }, [token, selectedId, loadChecks]);
+
+  useEffect(() => {
+    if (!token) return;
+    const interval = window.setInterval(() => {
+      loadAll(true);
+      if (selectedId) loadChecks(selectedId);
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [token, selectedId, loadAll, loadChecks]);
+
+  function onAuthenticated(accessToken: string, account: User) {
+    localStorage.setItem('cloudpulse_token', accessToken);
+    localStorage.setItem('cloudpulse_user', JSON.stringify(account));
+    setToken(accessToken);
+    setUser(account);
+  }
+
+  async function createMonitor(event: FormEvent) {
+    event.preventDefault();
+    if (!token) return;
+    setCreating(true);
+    setFormError('');
+    try {
+      const created = await request<Monitor>('/api/monitors', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newName.trim(),
+          url: newUrl.trim(),
+          method: newMethod,
+          expected_status: Number(newExpected),
+          timeout_seconds: Number(newTimeout),
+        }),
+      });
+      setNotice(`Monitor "${created.name}" created.`);
+      setShowForm(false);
+      setNewName('');
+      setNewUrl('');
+      setNewMethod('GET');
+      setNewExpected('200');
+      setNewTimeout('10');
+      setSelectedId(created.id);
+      await loadAll(true);
+      await loadChecks(created.id);
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function checkOne(monitorId: number) {
+    if (!token) return;
+    setBusyId(monitorId);
+    setNotice('');
+    try {
+      const result = await request<{ monitor: Monitor; anomaly: Anomaly | null }>(
+        `/api/monitors/${monitorId}/check`,
+        token,
+        { method: 'POST' },
+      );
+      setNotice(
+        `${result.monitor.name}: ${result.monitor.status.toUpperCase()} · ${formatMs(result.monitor.last_response_ms)}${
+          result.anomaly ? ' · latency anomaly recorded' : ''
+        }`,
+      );
+      await loadAll(true);
+      await loadChecks(monitorId);
+    } catch (err) {
+      handleFailure(err);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function checkAll() {
+    if (!token) return;
+    setBusyAll(true);
+    setNotice('');
+    try {
+      const result = await request<{ checked: number; up: number; down: number }>('/api/monitors/check-all', token, {
+        method: 'POST',
+      });
+      setNotice(`Ran ${result.checked} checks · ${result.up} up · ${result.down} down.`);
+      await loadAll(true);
+      if (selectedId) await loadChecks(selectedId);
+    } catch (err) {
+      handleFailure(err);
+    } finally {
+      setBusyAll(false);
+    }
+  }
+
+  async function toggleActive(monitor: Monitor) {
+    if (!token) return;
+    try {
+      await request<Monitor>(`/api/monitors/${monitor.id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: !monitor.active }),
+      });
+      await loadAll(true);
+    } catch (err) {
+      handleFailure(err);
+    }
+  }
+
+  async function removeMonitor(monitor: Monitor) {
+    if (!token) return;
+    if (!window.confirm(`Delete "${monitor.name}" and its check history?`)) return;
+    try {
+      await request<void>(`/api/monitors/${monitor.id}`, token, { method: 'DELETE' });
+      if (selectedId === monitor.id) setSelectedId(null);
+      setNotice(`Monitor "${monitor.name}" deleted.`);
+      await loadAll(true);
+    } catch (err) {
+      handleFailure(err);
+    }
+  }
+
+  const selected = useMemo(
+    () => monitors.find((monitor) => monitor.id === selectedId) ?? monitors[0] ?? null,
+    [monitors, selectedId],
+  );
+
+  const chartData = useMemo(
+    () =>
+      checks.map((check) => ({
+        time: new Date(check.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        latency: check.response_ms ?? 0,
+        ok: check.ok ? 1 : 0,
+      })),
+    [checks],
+  );
+
+  if (!token || !user) {
+    return <AuthView onAuthenticated={onAuthenticated} />;
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brandmark">
+            <Activity size={22} />
+          </div>
+          <div>
+            <b>CloudPulse</b>
+            <span>SYNTHETIC MONITORING</span>
+          </div>
+        </div>
+        <div className="top-actions">
+          <span className="live">
+            <i /> LIVE MONITORING
+          </span>
+          <span className="user-chip">
+            <span className="avatar">{user.display_name.slice(0, 1).toUpperCase()}</span>
+            <span>
+              {user.display_name}
+              <small>{user.role}</small>
+            </span>
+          </span>
+          <button className="btn ghost small" onClick={logout} type="button">
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
+      </header>
+
+      <section className="intro">
+        <div>
+          <div className="eyebrow">OVERVIEW / UPTIME</div>
+          <h1>
+            Service <em>reliability</em>
+          </h1>
+          <p>Monitor endpoints, group failures into incidents and explain latency anomalies.</p>
+        </div>
+        <div className="intro-actions">
+          <button className="btn primary" onClick={() => setShowForm((value) => !value)} type="button">
+            <Plus size={15} /> Add monitor
+          </button>
+          <button className="btn ghost" onClick={checkAll} disabled={busyAll || monitors.length === 0} type="button">
+            {busyAll ? <Loader2 size={15} className="spin" /> : <Zap size={15} />} Check all
+          </button>
+          <button className="btn ghost" onClick={() => loadAll()} disabled={loading} type="button">
+            {loading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />} Refresh
+          </button>
+        </div>
+      </section>
+
+      {error && (
+        <div className="error">
+          <AlertTriangle size={17} /> {error}
+          <button className="link" onClick={() => setError('')} type="button">
+            dismiss
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="notice">
+          <CheckCircle2 size={17} /> {notice}
+          <button className="link" onClick={() => setNotice('')} type="button">
+            dismiss
+          </button>
+        </div>
+      )}
+
+      <section className="stats-grid">
+        <StatCard
+          label="Monitors"
+          value={String(stats.monitors)}
+          sub={`${stats.active_monitors} active`}
+          icon={Server}
+          tone="neutral"
+        />
+        <StatCard label="Operational" value={String(stats.up)} sub="Last check succeeded" icon={CheckCircle2} tone="good" />
+        <StatCard label="Failing" value={String(stats.down)} sub="Last check failed" icon={XCircle} tone="bad" />
+        <StatCard
+          label="Open incidents"
+          value={String(stats.open_incidents)}
+          sub={`${stats.anomalies_24h} anomalies in 24h`}
+          icon={AlertTriangle}
+          tone={stats.open_incidents ? 'warn' : 'neutral'}
+        />
+        <StatCard
+          label="24h uptime"
+          value={formatPercent(stats.uptime_ratio)}
+          sub={`${stats.checks_24h} checks recorded`}
+          icon={ShieldCheck}
+          tone={stats.uptime_ratio != null && stats.uptime_ratio < 99 ? 'warn' : 'good'}
+        />
+        <StatCard label="Avg latency" value={formatMs(stats.avg_latency_ms)} sub={`p95 ${formatMs(stats.p95_latency_ms)}`} icon={Timer} tone="neutral" />
+      </section>
+
+      {showForm && (
+        <section className="card add-form">
+          <div className="card-heading">
+            <div>
+              <h2>Add a monitor</h2>
+              <p>Private, loopback and metadata addresses are rejected before any request is made.</p>
+            </div>
+            <Plus color="#6ee7b7" />
+          </div>
+          {formError && (
+            <div className="error inline">
+              <AlertTriangle size={16} /> {formError}
+            </div>
+          )}
+          <form onSubmit={createMonitor}>
+            <div className="form-grid">
+              <label className="field">
+                <span>Name</span>
+                <input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Public API" required />
+              </label>
+              <label className="field wide-field">
+                <span>URL</span>
+                <input
+                  value={newUrl}
+                  onChange={(event) => setNewUrl(event.target.value)}
+                  placeholder="https://api.example.com/health"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Method</span>
+                <select value={newMethod} onChange={(event) => setNewMethod(event.target.value as 'GET' | 'HEAD')}>
+                  <option value="GET">GET</option>
+                  <option value="HEAD">HEAD</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Expected status</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={599}
+                  value={newExpected}
+                  onChange={(event) => setNewExpected(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>Timeout (s)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={newTimeout}
+                  onChange={(event) => setNewTimeout(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="form-actions">
+              <button className="btn primary" disabled={creating} type="submit">
+                {creating ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} Create monitor
+              </button>
+              <button className="btn ghost" onClick={() => setShowForm(false)} type="button">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      <div className="section-head">
+        <h2>Monitors</h2>
+        <span>{loading ? 'Refreshing…' : `Auto-refresh 30s · ${monitors.length} configured`}</span>
+      </div>
+
+      {monitors.length === 0 ? (
+        <div className="card empty-state">
+          <Server size={26} />
+          <h3>No monitors yet</h3>
+          <p>Add an HTTP endpoint to start collecting uptime and latency data.</p>
+          <button className="btn primary" onClick={() => setShowForm(true)} type="button">
+            <Plus size={15} /> Add your first monitor
+          </button>
+        </div>
+      ) : (
+        <section className="monitor-grid">
+          {monitors.map((monitor) => (
+            <article
+              key={monitor.id}
+              className={`monitor-card card ${selected?.id === monitor.id ? 'selected' : ''}`}
+              onClick={() => setSelectedId(monitor.id)}
+            >
+              <div className="monitor-head">
+                <div className="monitor-title">
+                  <b>{monitor.name}</b>
+                  <span className="monitor-url">{monitor.url}</span>
+                </div>
+                <StatusPill status={monitor.status} />
+              </div>
+              <div className="monitor-stats">
+                <div>
+                  <small>UPTIME 24H</small>
+                  <b>{formatPercent(monitor.uptime_ratio)}</b>
+                </div>
+                <div>
+                  <small>P95 LATENCY</small>
+                  <b>{formatMs(monitor.p95_latency_ms)}</b>
+                </div>
+                <div>
+                  <small>LAST CODE</small>
+                  <b>{monitor.last_status_code ?? '—'}</b>
+                </div>
+                <div>
+                  <small>CHECKS</small>
+                  <b>{monitor.checks}</b>
+                </div>
+              </div>
+              <div className="monitor-foot">
+                <span className="muted tiny">
+                  {monitor.last_checked_at ? `Checked ${formatTime(monitor.last_checked_at)}` : 'Not checked yet'}
+                  {!monitor.active ? ' · paused' : ''}
+                </span>
+                <div className="monitor-actions" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    className="btn ghost small"
+                    onClick={() => checkOne(monitor.id)}
+                    disabled={busyId === monitor.id || !monitor.active}
+                    type="button"
+                  >
+                    {busyId === monitor.id ? <Loader2 size={13} className="spin" /> : <Play size={13} />} Check
+                  </button>
+                  <button className="btn ghost small" onClick={() => toggleActive(monitor)} type="button">
+                    {monitor.active ? 'Pause' : 'Resume'}
+                  </button>
+                  <button className="btn danger small" onClick={() => removeMonitor(monitor)} type="button">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+              {monitor.last_error && <div className="inline-error">{monitor.last_error}</div>}
+            </article>
+          ))}
+        </section>
+      )}
+
+      <section className="detail-grid">
+        <div className="card chart-card">
+          <div className="card-heading">
+            <div>
+              <h2>{selected ? `${selected.name} — latency` : 'Latency timeline'}</h2>
+              <p>Response time across the latest {checks.length} checks</p>
+            </div>
+            <span className="legend">
+              <i className="lat-dot" /> Response ms
+            </span>
+          </div>
+          <div className="chart">
+            {chartData.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id="latencyFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#6ee7b7" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#202b3e" strokeDasharray="3 5" />
+                  <XAxis dataKey="time" tick={{ fill: '#7f8da5', fontSize: 10 }} minTickGap={35} />
+                  <YAxis tick={{ fill: '#7f8da5', fontSize: 10 }} width={48} />
+                  <Tooltip
+                    contentStyle={{ background: '#101a2b', border: '1px solid #29364b', borderRadius: 10, color: '#e7edf7' }}
+                    formatter={(value: number) => [`${value.toFixed(0)} ms`, 'Latency']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="latency"
+                    name="Latency"
+                    stroke="#6ee7b7"
+                    fill="url(#latencyFill)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="empty">
+                <Timer size={24} /> Run a check to build the latency timeline.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="card checks-card">
+          <div className="card-heading">
+            <div>
+              <h2>Recent checks</h2>
+              <p>{selected ? selected.name : 'Select a monitor'}</p>
+            </div>
+            <Clock3 color="#7aa7ff" />
+          </div>
+          {checks.length ? (
+            <div className="checks">
+              {checks
+                .slice(-12)
+                .reverse()
+                .map((check) => (
+                  <div className="check-row" key={check.id}>
+                    <span className={`dot ${check.ok ? 'good' : 'bad'}`} />
+                    <span className="mono">{new Date(check.checked_at).toLocaleTimeString()}</span>
+                    <span className={`code ${check.ok ? 'good' : 'bad'}`}>{check.status_code ?? 'ERR'}</span>
+                    <span className="mono muted">{check.response_ms != null ? `${check.response_ms.toFixed(0)} ms` : '—'}</span>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <div className="empty small-empty">
+              <Clock3 size={20} /> No checks recorded for this monitor.
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="bottom-grid">
+        <div className="card">
+          <div className="card-heading">
+            <div>
+              <h2>Incidents</h2>
+              <p>Consecutive failures grouped into a single incident</p>
+            </div>
+            <AlertTriangle color="#fbbf24" />
+          </div>
+          {incidents.length ? (
+            <div className="event-list">
+              {incidents.slice(0, 6).map((incident) => (
+                <div className="event" key={incident.id}>
+                  <span className={`severity ${incident.status === 'open' ? 'critical' : 'resolved'}`} />
+                  <div>
+                    <b>
+                      {incident.monitor ?? 'Monitor'} · {incident.status}
+                    </b>
+                    <p>{incident.cause}</p>
+                    <small>
+                      {formatTime(incident.started_at)}
+                      {incident.resolved_at ? ` · resolved ${formatTime(incident.resolved_at)}` : ''}
+                    </small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty small-empty">
+              <ShieldCheck size={20} /> No incidents recorded.
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-heading">
+            <div>
+              <h2>Latency anomalies</h2>
+              <p>Rolling z-score deviations from the recent baseline</p>
+            </div>
+            <Activity color="#c4a7ff" />
+          </div>
+          {anomalies.length ? (
+            <div className="event-list">
+              {anomalies.slice(0, 6).map((anomaly) => (
+                <div className="event" key={anomaly.id}>
+                  <span className="severity anomaly" />
+                  <div>
+                    <b>
+                      {anomaly.monitor ?? 'Monitor'} · {anomaly.value.toFixed(0)} ms
+                    </b>
+                    <p>{anomaly.reason}</p>
+                    <small>
+                      {formatTime(anomaly.created_at)} · z={anomaly.zscore}
+                    </small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty small-empty">
+              <Clock3 size={20} /> Baseline needs at least 8 successful checks.
+            </div>
+          )}
+        </div>
+      </section>
+
+      {system?.enabled && system.available && system.metrics && (
+        <section className="host-section">
+          <div className="section-head">
+            <h2>Local host agent</h2>
+            <span>Optional · serverless deployments disable host counters</span>
+          </div>
+          <div className="host-grid">
+            <HostCard
+              label="CPU"
+              value={`${system.metrics.cpu.toFixed(1)}%`}
+              sub="Host processor utilization"
+              icon={Cpu}
+            />
+            <HostCard
+              label="Memory"
+              value={`${system.metrics.memory.toFixed(1)}%`}
+              sub="Physical memory utilization"
+              icon={MemoryStick}
+            />
+            <HostCard
+              label="Disk"
+              value={`${system.metrics.disk.toFixed(1)}%`}
+              sub="Root filesystem utilization"
+              icon={HardDrive}
+            />
+            <HostCard
+              label="Host uptime"
+              value={formatUptime(system.metrics.uptime_seconds)}
+              sub={`Network ${system.metrics.network_sent.toFixed(1)} MB sent · ${system.metrics.network_recv.toFixed(1)} MB received`}
+              icon={Network}
+            />
+          </div>
+        </section>
+      )}
+
+      <footer>
+        <span>
+          CloudPulse <b>v2.0.0</b> · synthetic monitoring
+        </span>
+        <span>
+          <a href={`${API}/docs`} target="_blank" rel="noreferrer">
+            API documentation ↗
+          </a>
+          {' · '}
+          <a href={`${API}/metrics`} target="_blank" rel="noreferrer">
+            Prometheus metrics ↗
+          </a>
+        </span>
+      </footer>
+    </main>
+  );
 }

@@ -1,0 +1,11 @@
+.venv
+__pycache__
+.pytest_cache
+tests
+*.db
+*.sqlite
+Dockerfile
+docker-compose.yml
+requirements-dev.txt
+.python-version
+env.example

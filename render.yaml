@@ -6,13 +6,15 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
-      - key: DATABASE_PATH
+      - key: DATABASE_URL
         sync: false
+      - key: CLOUDPULSE_SECRET_KEY
+        generateValue: true
       - key: CORS_ORIGINS
         sync: false
-      - key: CPU_ALERT_THRESHOLD
-        sync: false
-      - key: MEMORY_ALERT_THRESHOLD
-        sync: false
-      - key: DISK_ALERT_THRESHOLD
-        sync: false
+      - key: ENABLE_HOST_METRICS
+        value: "1"
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
