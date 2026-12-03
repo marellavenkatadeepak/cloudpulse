@@ -2,6 +2,8 @@
 
 CloudPulse is a defensive observability portfolio project. It monitors HTTP endpoints safely, stores check history, groups consecutive failures into incidents, calculates uptime and latency percentiles, detects latency anomalies with a rolling z-score, and exposes Prometheus metrics. A React dashboard provides the analyst experience.
 
+**Live demo:** [cloudpulse-inky.vercel.app](https://cloudpulse-inky.vercel.app) · **API health:** [cloudpulse-api-swart.vercel.app/api/health](https://cloudpulse-api-swart.vercel.app/api/health) · **Prometheus:** [cloudpulse-api-swart.vercel.app/metrics](https://cloudpulse-api-swart.vercel.app/metrics) · **Database:** Neon PostgreSQL
+
 > **Scope and safety:** CloudPulse performs HTTP `GET`/`HEAD` requests against endpoints you configure. It never scans ports, reads files, or connects to private networks. Checks are a reliability signal, not a security guarantee. The optional host agent reports counters for the machine running the API and is disabled on serverless deployments.
 
 ## What is implemented
@@ -171,6 +173,20 @@ In Docker Desktop the optional host agent reports container-level counters, not 
 
 The production path uses **Neon PostgreSQL**, a **Vercel Python function** for the API, and a **Vercel static Vite build** for the dashboard. A Docker/Render path is also supported.
 
+### Verified production deployment
+
+| Component | URL |
+|---|---|
+| Dashboard | https://cloudpulse-inky.vercel.app |
+| API | https://cloudpulse-api-swart.vercel.app |
+| Health | https://cloudpulse-api-swart.vercel.app/api/health |
+| Prometheus | https://cloudpulse-api-swart.vercel.app/metrics |
+| Database | Neon project `cloudpulse` (`aws-ap-southeast-1`) |
+
+Verified against the live deployment: health and version, first-user administrator registration, JSON login, SSRF rejection (`127.0.0.1` returns HTTP 422), monitor creation, real HTTPS checks against `example.com` (HTTP 200), incident opening after two consecutive failures and resolution after recovery, `/api/cron/check` with its bearer secret, Prometheus output, CORS preflight from the dashboard origin, and the browser dashboard flow (sign-in, stats, check-all, latency chart, incident list). The GitHub Actions scheduled-check workflow is configured with repository secrets, and a dispatched run completed successfully.
+
+The production API sets `ENABLE_HOST_METRICS=0`; the host agent is a local/Docker feature. `METRICS_TOKEN` is intentionally unset on the public demo so visitors can inspect the exposition, which contains monitor names and ids but never target URLs.
+
 ### 1. Database on Neon
 
 1. Create a PostgreSQL project and database.
@@ -211,7 +227,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 
 The `Scheduled checks` GitHub Actions workflow calls `/api/cron/check` every ten minutes. Configure repository secrets:
 
-- `CLOUDPULSE_CRON_URL` — full URL, for example `https://cloudpulse-api.example.vercel.app/api/cron/check`
+- `CLOUDPULSE_CRON_URL` — for the verified deployment: `https://cloudpulse-api-swart.vercel.app/api/cron/check`
 - `CLOUDPULSE_CRON_SECRET` — the same value as the backend `CRON_SECRET`
 
 Without these secrets the workflow exits successfully and skips the call. The dashboard also runs checks on demand, so scheduled checks are optional.
