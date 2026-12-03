@@ -9,6 +9,12 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./cloudpulse.db")
+# SQLAlchemy 2.1 defaults bare postgresql:// URLs to the psycopg v3 driver.
+# This service ships psycopg2-binary, so make the driver explicit.
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgres://"):]
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgresql://"):]
 
 SECRET_KEY = os.getenv("CLOUDPULSE_SECRET_KEY", os.getenv("SECRET_KEY", "development-only-change-me"))
 ALGORITHM = "HS256"
