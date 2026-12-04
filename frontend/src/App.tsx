@@ -887,7 +887,7 @@ export default function App() {
                   <YAxis tick={{ fill: '#7f8da5', fontSize: 10 }} width={48} />
                   <Tooltip
                     contentStyle={{ background: '#101a2b', border: '1px solid #29364b', borderRadius: 10, color: '#e7edf7' }}
-                    formatter={(value: number) => [`${value.toFixed(0)} ms`, 'Latency']}
+                    formatter={(value) => [`${Number(value ?? 0).toFixed(0)} ms`, 'Latency'] as [string, string]}
                   />
                   <Area
                     type="monotone"
