@@ -29,6 +29,7 @@ from .db import (
     utcnow,
 )
 from .schemas import LoginRequest, MonitorCreate, MonitorUpdate, RegisterRequest, TokenResponse
+from .security import SecurityHeadersMiddleware
 
 
 @asynccontextmanager
@@ -76,6 +77,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(VercelRewritePathMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def get_db():

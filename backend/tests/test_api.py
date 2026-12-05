@@ -281,3 +281,12 @@ def test_host_metrics_disabled_by_environment(client):
     response = client.get("/api/system/current", headers=headers)
     assert response.status_code == 200
     assert response.json()["enabled"] is False
+
+
+def test_security_headers_are_set(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
