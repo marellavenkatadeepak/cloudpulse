@@ -440,6 +440,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | CI/CD | GitHub Actions tests/build + scheduled checks, Dependabot |
 | Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, FastAPI 0.165, uvicorn 0.55, React 19.3, Vite 8.4, TypeScript 7, Recharts 3, lucide-react 1.84; all 43 tests and production builds green |
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
+| Security hardening | Added API/frontend security headers; removed demo accounts from production (rate limiting and the security model were already in place) |
 
 ---
 
