@@ -152,7 +152,7 @@ backend/
     engine.py           Checks, incidents, anomalies, payloads
     prometheus.py       Prometheus text exposition
     monitor.py          Optional psutil host agent
-    ratelimit.py        In-process rate limiting
+    ratelimit.py        Database-backed rate limiting (in-process fallback)
     storage.py          Retention cleanup helpers
     db.py               SQLAlchemy models and bootstrap
     schemas.py          Pydantic models
@@ -226,7 +226,7 @@ cd backend
 pytest -q
 ```
 
-Current status: **43 passed**. The suite covers SSRF blocking, auth, monitor ownership, checks, incidents, anomalies, rate limiting, Prometheus output, cron secrets and host-metric toggling.
+Current status: **45 passed**. The suite covers SSRF blocking, auth, monitor ownership, checks, incidents, anomalies, rate limiting, Prometheus output, cron secrets and host-metric toggling.
 
 ---
 
@@ -416,7 +416,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 ## Operations & Security
 
 - JWT tokens are stored in browser `localStorage` for this portfolio implementation. A hardened deployment would use short-lived httpOnly cookies with CSRF protection.
-- Rate limiting is in-process and therefore per serverless instance. Use Redis or the database for distributed enforcement.
+- Rate limiting uses shared database counters so serverless instances enforce one budget; if the database is unavailable it degrades to per-instance counting.
 - The SSRF guard blocks private, loopback, link-local, reserved, multicast and metadata ranges, and re-validates redirect targets. DNS rebinding remains a residual risk; see [`docs/SECURITY.md`](docs/SECURITY.md).
 - `/metrics` omits target URLs and exposes monitor names/ids only.
 - Set both `METRICS_TOKEN` and `CRON_SECRET` in production.
@@ -438,9 +438,10 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Host agent | Optional `psutil` counters with 60-minute history |
 | Deployment | Vercel Python 3.12 API + Vite frontend + Neon PostgreSQL, verified end-to-end |
 | CI/CD | GitHub Actions tests/build + scheduled checks, Dependabot |
-| Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, FastAPI 0.165, uvicorn 0.55, React 19.3, Vite 8.4, TypeScript 7, Recharts 3, lucide-react 1.84; all 43 tests and production builds green |
+| Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, FastAPI 0.165, uvicorn 0.55, React 19.3, Vite 8.4, TypeScript 7, Recharts 3, lucide-react 1.84; all 45 tests and production builds green |
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 | Security hardening | Added API/frontend security headers; removed demo accounts from production (rate limiting and the security model were already in place) |
+| Distributed rate limiting | Moved auth/check limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
 
 ---
 

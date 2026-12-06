@@ -41,7 +41,7 @@ Response bodies are never downloaded. The checker uses `httpx` streaming and rea
 
 ### Rate limiting
 
-`app/ratelimit.py` enforces per-IP limits on authentication and per-user limits on checks. Limits are configurable. The limiter is in-process, so a multi-instance deployment needs a shared backend (Redis or PostgreSQL) for global enforcement.
+`app/ratelimit.py` enforces per-IP limits on authentication and per-user limits on checks. Counters live in the shared `rate_limit_counters` table, so every serverless instance pointing at the same database enforces one budget. If the database is unreachable, the limiter falls back to per-instance counting instead of failing requests.
 
 ### Secrets and exposure
 
@@ -58,7 +58,7 @@ Scheduled runs delete checks, anomalies and resolved incidents older than `RETEN
 ## Residual risks
 
 - **DNS rebinding:** the hostname is resolved and validated, but the HTTP client performs its own resolution when connecting. A determined attacker controlling DNS could change the answer between validation and connection. A hardened deployment would connect to the validated IP and set the `Host` header, or use a transport that pins addresses.
-- **Distributed rate limiting:** in-process limits do not coordinate across serverless instances.
+- **Rate limiting is best-effort:** shared database counters coordinate instances, but a database outage degrades enforcement to per-instance counting.
 - **JWT storage:** the dashboard stores tokens in `localStorage`, which is readable by any script in the origin. A production hardening step is httpOnly, short-lived cookies with CSRF protection.
 - **User-controlled monitor names** appear in Prometheus labels. Label values are escaped, but operators should not treat monitor names as trusted display content.
 - **TLS verification:** httpx verifies certificates by default. CloudPulse does not offer an option to disable verification.

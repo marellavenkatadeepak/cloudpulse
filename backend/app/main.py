@@ -25,6 +25,7 @@ from .db import (
     MonitorCheck,
     SessionLocal,
     User,
+    engine as db_engine,
     init_db,
     utcnow,
 )
@@ -78,6 +79,7 @@ app.add_middleware(
 )
 app.add_middleware(VercelRewritePathMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+ratelimit.configure(db_engine)
 
 
 def get_db():
