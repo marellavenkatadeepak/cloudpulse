@@ -26,7 +26,11 @@ import {
 } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+// Browser traffic stays on this origin and is proxied to the API, so the
+// session cookie is first-party and SameSite=Lax protects it.
+const API = '';
+const CSRF_COOKIE = 'cloudpulse_csrf';
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 type User = { id: number; email: string; display_name: string; role: string };
 type TokenResponse = { access_token: string; token_type: string; user: User };
@@ -118,11 +122,20 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
+function csrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const entry = document.cookie.split('; ').find((row) => row.startsWith(`${CSRF_COOKIE}=`));
+  return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE.length + 1)) : null;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body) headers.set('Content-Type', 'application/json');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(`${API}${path}`, { ...init, headers });
+  if (UNSAFE.has((init.method || 'GET').toUpperCase())) {
+    const csrf = csrfToken();
+    if (csrf) headers.set('X-CSRF-Token', csrf);
+  }
+  const response = await fetch(`${API}${path}`, { ...init, headers, credentials: 'include', cache: 'no-store' });
   const text = await response.text();
   let data: unknown = null;
   if (text) {
@@ -178,7 +191,7 @@ const emptyStats: Stats = {
   anomalies_24h: 0,
 };
 
-function AuthView({ onAuthenticated }: { onAuthenticated: (token: string, user: User) => void }) {
+function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -193,15 +206,15 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (token: string, user: 
     try {
       const result =
         mode === 'login'
-          ? await request<TokenResponse>('/api/auth/login/json', null, {
+          ? await request<TokenResponse>('/api/auth/login/json', {
               method: 'POST',
               body: JSON.stringify({ email, password }),
             })
-          : await request<TokenResponse>('/api/auth/register', null, {
+          : await request<TokenResponse>('/api/auth/register', {
               method: 'POST',
               body: JSON.stringify({ email, display_name: displayName, password }),
             });
-      onAuthenticated(result.access_token, result.user);
+      onAuthenticated(result.user);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -373,14 +386,8 @@ function HostCard({ label, value, sub, icon: Icon }: { label: string; value: str
 }
 
 export default function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('cloudpulse_token'));
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('cloudpulse_user') || 'null') as User | null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [booting, setBooting] = useState(true);
 
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [stats, setStats] = useState<Stats>(emptyStats);
@@ -403,10 +410,12 @@ export default function App() {
   const [newExpected, setNewExpected] = useState('200');
   const [newTimeout, setNewTimeout] = useState('10');
 
-  const logout = useCallback(() => {
-    localStorage.removeItem('cloudpulse_token');
-    localStorage.removeItem('cloudpulse_user');
-    setToken(null);
+  const logout = useCallback(async () => {
+    try {
+      await request('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors; local state is cleared regardless.
+    }
     setUser(null);
     setMonitors([]);
     setStats(emptyStats);
@@ -419,7 +428,7 @@ export default function App() {
   const handleFailure = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
-        logout();
+        void logout();
         return;
       }
       setError(errorMessage(err));
@@ -429,27 +438,27 @@ export default function App() {
 
   const loadChecks = useCallback(
     async (monitorId: number) => {
-      if (!token) return;
+      if (!user) return;
       try {
-        const data = await request<Check[]>(`/api/monitors/${monitorId}/checks?limit=60`, token);
+        const data = await request<Check[]>(`/api/monitors/${monitorId}/checks?limit=60`);
         setChecks(data);
       } catch (err) {
         handleFailure(err);
       }
     },
-    [token, handleFailure],
+    [user, handleFailure],
   );
 
   const loadAll = useCallback(
     async (silent = false) => {
-      if (!token) return;
+      if (!user) return;
       if (!silent) setLoading(true);
       try {
         const [monitorData, statData, incidentData, anomalyData] = await Promise.all([
-          request<Monitor[]>('/api/monitors', token),
-          request<Stats>('/api/stats', token),
-          request<Incident[]>('/api/incidents?limit=20', token),
-          request<Anomaly[]>('/api/anomalies?limit=20', token),
+          request<Monitor[]>('/api/monitors'),
+          request<Stats>('/api/stats'),
+          request<Incident[]>('/api/incidents?limit=20'),
+          request<Anomaly[]>('/api/anomalies?limit=20'),
         ]);
         setMonitors(monitorData);
         setStats(statData);
@@ -458,13 +467,12 @@ export default function App() {
         setSelectedId((current) => (current && monitorData.some((item) => item.id === current) ? current : monitorData[0]?.id ?? null));
         setError('');
 
-        const systemState = await request<SystemState>('/api/system/current', token).catch(() => null);
+        const systemState = await request<SystemState>('/api/system/current').catch(() => null);
         if (systemState) {
           let samples: HostMetrics[] = [];
           if (systemState.enabled && systemState.available) {
             const history = await request<{ enabled: boolean; samples: HostMetrics[] }>(
               '/api/system/history?minutes=60',
-              token,
             ).catch(() => null);
             if (history) samples = history.samples;
           }
@@ -476,40 +484,44 @@ export default function App() {
         setLoading(false);
       }
     },
-    [token, handleFailure],
+    [user, handleFailure],
   );
 
   useEffect(() => {
-    if (token) loadAll();
-  }, [token, loadAll]);
+    request<User>('/api/auth/me')
+      .then(setUser)
+      .catch(() => {})
+      .finally(() => setBooting(false));
+  }, []);
 
   useEffect(() => {
-    if (token && selectedId) loadChecks(selectedId);
-  }, [token, selectedId, loadChecks]);
+    if (user) loadAll();
+  }, [user, loadAll]);
 
   useEffect(() => {
-    if (!token) return;
+    if (user && selectedId) loadChecks(selectedId);
+  }, [user, selectedId, loadChecks]);
+
+  useEffect(() => {
+    if (!user) return;
     const interval = window.setInterval(() => {
       loadAll(true);
       if (selectedId) loadChecks(selectedId);
     }, 30000);
     return () => window.clearInterval(interval);
-  }, [token, selectedId, loadAll, loadChecks]);
+  }, [user, selectedId, loadAll, loadChecks]);
 
-  function onAuthenticated(accessToken: string, account: User) {
-    localStorage.setItem('cloudpulse_token', accessToken);
-    localStorage.setItem('cloudpulse_user', JSON.stringify(account));
-    setToken(accessToken);
+  function onAuthenticated(account: User) {
     setUser(account);
   }
 
   async function createMonitor(event: FormEvent) {
     event.preventDefault();
-    if (!token) return;
+    if (!user) return;
     setCreating(true);
     setFormError('');
     try {
-      const created = await request<Monitor>('/api/monitors', token, {
+      const created = await request<Monitor>('/api/monitors', {
         method: 'POST',
         body: JSON.stringify({
           name: newName.trim(),
@@ -537,13 +549,12 @@ export default function App() {
   }
 
   async function checkOne(monitorId: number) {
-    if (!token) return;
+    if (!user) return;
     setBusyId(monitorId);
     setNotice('');
     try {
       const result = await request<{ monitor: Monitor; anomaly: Anomaly | null }>(
         `/api/monitors/${monitorId}/check`,
-        token,
         { method: 'POST' },
       );
       setNotice(
@@ -561,11 +572,11 @@ export default function App() {
   }
 
   async function checkAll() {
-    if (!token) return;
+    if (!user) return;
     setBusyAll(true);
     setNotice('');
     try {
-      const result = await request<{ checked: number; up: number; down: number }>('/api/monitors/check-all', token, {
+      const result = await request<{ checked: number; up: number; down: number }>('/api/monitors/check-all', {
         method: 'POST',
       });
       setNotice(`Ran ${result.checked} checks · ${result.up} up · ${result.down} down.`);
@@ -579,9 +590,9 @@ export default function App() {
   }
 
   async function toggleActive(monitor: Monitor) {
-    if (!token) return;
+    if (!user) return;
     try {
-      await request<Monitor>(`/api/monitors/${monitor.id}`, token, {
+      await request<Monitor>(`/api/monitors/${monitor.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ active: !monitor.active }),
       });
@@ -592,10 +603,10 @@ export default function App() {
   }
 
   async function removeMonitor(monitor: Monitor) {
-    if (!token) return;
+    if (!user) return;
     if (!window.confirm(`Delete "${monitor.name}" and its check history?`)) return;
     try {
-      await request<void>(`/api/monitors/${monitor.id}`, token, { method: 'DELETE' });
+      await request<void>(`/api/monitors/${monitor.id}`, { method: 'DELETE' });
       if (selectedId === monitor.id) setSelectedId(null);
       setNotice(`Monitor "${monitor.name}" deleted.`);
       await loadAll(true);
@@ -619,7 +630,17 @@ export default function App() {
     [checks],
   );
 
-  if (!token || !user) {
+  if (booting) {
+    return (
+      <main style={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}>
+        <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Loader2 size={16} className="spin" /> Restoring session…
+        </span>
+      </main>
+    );
+  }
+
+  if (!user) {
     return <AuthView onAuthenticated={onAuthenticated} />;
   }
 

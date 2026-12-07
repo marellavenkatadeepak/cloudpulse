@@ -62,7 +62,7 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 
 ### Platform
 
-- **Analyst accounts:** JWT authentication, first registered user becomes administrator, per-user monitors and audit history.
+- **Analyst accounts:** httpOnly cookie sessions with CSRF protection, first registered user becomes administrator, per-user monitors and audit history. Bearer tokens remain supported for API clients.
 - **Rate limiting** on authentication and check endpoints.
 - **Data retention:** scheduled cleanup removes old checks, anomalies and resolved incidents.
 - **Production plumbing:** Vercel Python function entrypoint with path-rewrite middleware, Neon PostgreSQL support, Dockerfile with non-root user and health check, Docker Compose, GitHub Actions CI, scheduled-check workflow and Dependabot.
@@ -205,7 +205,7 @@ uvicorn app.main:app --reload --port 8000
 - API docs: <http://localhost:8000/docs>
 - Health: <http://localhost:8000/api/health>
 
-The first account registered at `/api/auth/register` becomes the administrator. You can also create an account from the dashboard.
+The first account registered at `/api/auth/register` becomes the administrator. You can also create an account from the dashboard. The dashboard receives httpOnly, SameSite=Lax session cookies and a readable CSRF cookie; state-changing requests send `X-CSRF-Token`.
 
 ### Frontend
 
@@ -272,9 +272,10 @@ Never commit `.env` files or secrets. Only `.env.example` is tracked.
 |---|---|---|
 | `GET` | `/api/health` | Liveness and database connectivity |
 | `GET` | `/api/version` | Feature flags and thresholds |
-| `POST` | `/api/auth/register` | Create the first admin or a new analyst |
-| `POST` | `/api/auth/login` | Form-based OAuth2 token |
-| `POST` | `/api/auth/login/json` | JSON login used by the dashboard |
+| `POST` | `/api/auth/register` | Create the first admin or a new analyst; sets session cookies |
+| `POST` | `/api/auth/login` | Form-based login; sets session cookies |
+| `POST` | `/api/auth/login/json` | JSON login used by the dashboard; sets session cookies |
+| `POST` | `/api/auth/logout` | Clear the session cookies |
 | `GET` | `/api/auth/me` | Current account |
 | `GET` | `/api/monitors` | Monitors with 24-hour summaries |
 | `POST` | `/api/monitors` | Create a monitor (SSRF-validated) |
@@ -415,7 +416,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 
 ## Operations & Security
 
-- JWT tokens are stored in browser `localStorage` for this portfolio implementation. A hardened deployment would use short-lived httpOnly cookies with CSRF protection.
+- The dashboard uses httpOnly, SameSite=Lax session cookies proxied same-origin, with double-submit CSRF protection. Bearer tokens remain available for API clients and secret-protected endpoints. There is no server-side session revocation beyond expiry.
 - Rate limiting uses shared database counters so serverless instances enforce one budget; if the database is unavailable it degrades to per-instance counting.
 - The SSRF guard blocks private, loopback, link-local, reserved, multicast and metadata ranges, and re-validates redirect targets. DNS rebinding remains a residual risk; see [`docs/SECURITY.md`](docs/SECURITY.md).
 - `/metrics` omits target URLs and exposes monitor names/ids only.
@@ -434,7 +435,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Reliability | 24-hour uptime, p50/p95 latency, success counts and open incidents |
 | Observability | Prometheus exposition + provisioned Grafana dashboard |
 | Scheduling | Secret-protected cron endpoint wired to GitHub Actions |
-| Platform | JWT accounts, first-user admin, per-user monitors, rate limiting, audit trail |
+| Platform | httpOnly cookie accounts with CSRF protection, first-user admin, per-user monitors, rate limiting, audit trail |
 | Host agent | Optional `psutil` counters with 60-minute history |
 | Deployment | Vercel Python 3.12 API + Vite frontend + Neon PostgreSQL, verified end-to-end |
 | CI/CD | GitHub Actions tests/build + scheduled checks, Dependabot |
@@ -442,6 +443,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 | Security hardening | Added API/frontend security headers; removed demo accounts from production (rate limiting and the security model were already in place) |
 | Distributed rate limiting | Moved auth/check limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
+| Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
 
 ---
 

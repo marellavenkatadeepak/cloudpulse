@@ -292,6 +292,44 @@ def test_security_headers_are_set(client):
     assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
 
 
+def test_login_sets_httponly_cookies_and_cookie_auth_works(client):
+    register(client, "cookie@example.com")
+    client.cookies.clear()
+
+    response = client.post("/api/auth/login/json", json={"email": "cookie@example.com", "password": "supersecret1"})
+    assert response.status_code == 200
+    set_cookie = " ".join(response.headers.get_list("set-cookie"))
+    assert "cloudpulse_token=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert "cloudpulse_csrf=" in set_cookie
+
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "cookie@example.com"
+
+
+def test_cookie_mutations_require_csrf_header(client):
+    register(client, "csrf@example.com")
+    blocked = client.post("/api/auth/logout")
+    assert blocked.status_code == 403
+    assert "CSRF" in blocked.json()["detail"]
+
+    csrf = client.cookies.get("cloudpulse_csrf")
+    assert csrf
+    ok = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert ok.status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_cross_origin_writes_are_rejected(client):
+    response = client.post(
+        "/api/auth/login/json",
+        json={"email": "nobody@example.com", "password": "wrong-password"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert response.status_code == 403
+
+
 def test_rate_limiter_counters_are_shared_across_instances(client):
     from app import ratelimit
     from app.db import engine as db_engine

@@ -30,7 +30,7 @@ from .db import (
     utcnow,
 )
 from .schemas import LoginRequest, MonitorCreate, MonitorUpdate, RegisterRequest, TokenResponse
-from .security import SecurityHeadersMiddleware
+from .security import CsrfMiddleware, SecurityHeadersMiddleware
 
 
 @asynccontextmanager
@@ -71,6 +71,13 @@ app = FastAPI(
 )
 
 app.add_middleware(
+    CsrfMiddleware,
+    auth_cookie=auth.ACCESS_COOKIE,
+    csrf_cookie=auth.CSRF_COOKIE,
+    allowed_origins=set(config.CORS_ORIGINS),
+    exempt_paths={"/api/auth/login", "/api/auth/login/json", "/api/auth/register"},
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
     allow_credentials=True,
@@ -94,7 +101,18 @@ def user_dict(user: User) -> dict:
     return {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role}
 
 
-def get_current_user(token: str = Depends(auth.oauth2_scheme), db: Session = Depends(get_db)) -> User:
+def get_current_user(
+    request: Request,
+    token: str | None = Depends(auth.oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    token = auth.token_from_request(request, token)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     payload = auth.decode_access_token(token)
     user = db.query(User).filter(User.email == payload.get("sub"), User.is_active == 1).first()
     if not user:
@@ -182,7 +200,7 @@ def version():
 
 
 @app.post("/api/auth/register", response_model=TokenResponse)
-def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     ratelimit.enforce(request, "auth", config.RATE_LIMIT_AUTH, config.RATE_LIMIT_WINDOW_SECONDS)
     if not config.REGISTRATION_ENABLED:
         raise HTTPException(status_code=403, detail="Registration is disabled")
@@ -200,16 +218,15 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     db.commit()
     db.refresh(user)
     audit(db, user, "account.registered", payload.email, {"role": role})
-    return {
-        "access_token": auth.create_access_token(user.email, user.role),
-        "token_type": "bearer",
-        "user": user_dict(user),
-    }
+    token = auth.create_access_token(user.email, user.role)
+    auth.set_auth_cookies(response, token)
+    return {"access_token": token, "token_type": "bearer", "user": user_dict(user)}
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
 def login(
     request: Request,
+    response: Response,
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
@@ -224,15 +241,13 @@ def login(
     user.last_login_at = utcnow()
     db.commit()
     audit(db, user, "account.login", user.email)
-    return {
-        "access_token": auth.create_access_token(user.email, user.role),
-        "token_type": "bearer",
-        "user": user_dict(user),
-    }
+    token = auth.create_access_token(user.email, user.role)
+    auth.set_auth_cookies(response, token)
+    return {"access_token": token, "token_type": "bearer", "user": user_dict(user)}
 
 
 @app.post("/api/auth/login/json", response_model=TokenResponse)
-def login_json(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login_json(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     ratelimit.enforce(request, "auth", config.RATE_LIMIT_AUTH, config.RATE_LIMIT_WINDOW_SECONDS)
     user = db.query(User).filter(User.email == payload.email.strip().lower(), User.is_active == 1).first()
     if not user or not auth.verify_password(payload.password, user.hashed_password):
@@ -244,11 +259,15 @@ def login_json(payload: LoginRequest, request: Request, db: Session = Depends(ge
     user.last_login_at = utcnow()
     db.commit()
     audit(db, user, "account.login", user.email)
-    return {
-        "access_token": auth.create_access_token(user.email, user.role),
-        "token_type": "bearer",
-        "user": user_dict(user),
-    }
+    token = auth.create_access_token(user.email, user.role)
+    auth.set_auth_cookies(response, token)
+    return {"access_token": token, "token_type": "bearer", "user": user_dict(user)}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    auth.clear_auth_cookies(response)
+    return {"ok": True}
 
 
 @app.get("/api/auth/me")

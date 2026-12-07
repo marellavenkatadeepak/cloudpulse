@@ -33,11 +33,20 @@ Response bodies are never downloaded. The checker uses `httpx` streaming and rea
 
 - Passwords hashed with bcrypt.
 - JWT signed with `CLOUDPULSE_SECRET_KEY`.
+- The dashboard stores the session JWT in an `HttpOnly`, `SameSite=Lax` cookie. A companion non-`HttpOnly` CSRF cookie is echoed in `X-CSRF-Token` on state-changing requests.
+- `Authorization: Bearer <token>` remains supported for API clients, tests and cron/metrics callers; bearer requests are exempt from CSRF checks because browsers never attach that header automatically.
 - Every monitor/history/incident/anomaly query is scoped to the authenticated user.
 - Monitor ownership is checked before read, update, delete and check operations.
 - The first registered account becomes `admin`; later accounts are `analyst`.
 - Registration can be disabled with `CLOUDPULSE_REGISTRATION_ENABLED=0`.
 - Audit logs record account, monitor and check actions.
+
+### Session and CSRF enforcement
+
+- Registration, login and logout set or clear the session and CSRF cookies.
+- The browser talks to the API through a same-origin rewrite/proxy, so the cookie is first-party and `SameSite=Lax` blocks cross-site sends.
+- `CsrfMiddleware` rejects state-changing cookie-authenticated requests that omit or mismatch `X-CSRF-Token`, and rejects unsafe requests carrying an unexpected `Origin`.
+- Login and registration are exempt from the token check because no authenticated session exists yet.
 
 ### Rate limiting
 
@@ -59,7 +68,7 @@ Scheduled runs delete checks, anomalies and resolved incidents older than `RETEN
 
 - **DNS rebinding:** the hostname is resolved and validated, but the HTTP client performs its own resolution when connecting. A determined attacker controlling DNS could change the answer between validation and connection. A hardened deployment would connect to the validated IP and set the `Host` header, or use a transport that pins addresses.
 - **Rate limiting is best-effort:** shared database counters coordinate instances, but a database outage degrades enforcement to per-instance counting.
-- **JWT storage:** the dashboard stores tokens in `localStorage`, which is readable by any script in the origin. A production hardening step is httpOnly, short-lived cookies with CSRF protection.
+- **Cookie sessions and CSRF:** the session cookie is httpOnly and SameSite=Lax, and state-changing requests require a matching double-submit token. A cross-site attacker cannot read the CSRF cookie or set the custom header. A compromised same-origin script could still act as the user, and there is no server-side session revocation besides expiry.
 - **User-controlled monitor names** appear in Prometheus labels. Label values are escaped, but operators should not treat monitor names as trusted display content.
 - **TLS verification:** httpx verifies certificates by default. CloudPulse does not offer an option to disable verification.
 
