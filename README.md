@@ -103,6 +103,8 @@ Runtime: **Python 3.12** on Vercel (`.python-version`), Python 3.12+ locally.
 
 Runtime: **Node.js 20+**, npm 10+.
 
+Interface: built on the **Wayfind** operations theme from Together AI's Hallmark skill — Chivo Mono throughout, square 2px ink rules, a light board with a single ink plate for the chart and recent checks, cobalt for live state and amber for the figures. Layout references come from Kombai Gallery monitoring and dashboard collections.
+
 ### Infrastructure
 
 - **Vercel** — Python serverless API + static Vite dashboard.
@@ -444,6 +446,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Security hardening | Added API/frontend security headers; removed demo accounts from production (rate limiting and the security model were already in place) |
 | Distributed rate limiting | Moved auth/check limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
 | Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
+| Interface redesign | Rebuilt auth and dashboard in the Wayfind operations system: Chivo Mono, square 2px ink rules, ruled monitor board, one ink plate for the chart and checks, cobalt live marks and amber figures |
 
 ---
 

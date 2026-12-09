@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock3,
   Cpu,
-  Gauge,
   HardDrive,
   Loader2,
   LogOut,
@@ -226,121 +225,144 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
     <main className="auth-shell">
       <section className="auth-hero">
         <div className="brand">
-          <div className="brandmark">
-            <Activity size={22} />
+          <div className="brandmark" aria-hidden="true">
+            <Activity size={20} />
           </div>
-          <div>
+          <div className="brandtext">
             <b>CloudPulse</b>
-            <span>SYNTHETIC MONITORING</span>
+            <span>Synthetic monitoring</span>
           </div>
         </div>
         <div className="auth-copy">
-          <div className="eyebrow">UPTIME · LATENCY · INCIDENTS</div>
-          <h1>
-            Know before your users <em>do.</em>
-          </h1>
-          <p>
+          <p className="label">Uptime, latency, incidents</p>
+          <h1>Know before your users do.</h1>
+          <p className="auth-lead">
             Monitor any HTTP service, record response times, group repeated failures into incidents and explain latency
             anomalies with a rolling z-score.
           </p>
           <ul className="feature-list">
             <li>
-              <ShieldCheck size={16} /> SSRF-safe checks with per-hop private-network blocking
+              <ShieldCheck size={17} />
+              <span>SSRF-safe checks with per-hop private-network blocking</span>
             </li>
             <li>
-              <TrendingUp size={16} /> Uptime, p50/p95 latency and 24-hour reliability summaries
+              <TrendingUp size={17} />
+              <span>Uptime, p50/p95 latency and 24-hour reliability summaries</span>
             </li>
             <li>
-              <Zap size={16} /> Prometheus metrics and a scheduled check endpoint
+              <Zap size={17} />
+              <span>Prometheus metrics and a scheduled check endpoint</span>
             </li>
           </ul>
         </div>
-        <div className="auth-meta">FastAPI · PostgreSQL · React · Prometheus</div>
+        <div className="auth-meta">
+          <span className="live"><i /> Live checks</span>
+          <span>FastAPI · PostgreSQL · React · Prometheus</span>
+        </div>
       </section>
 
-      <section className="auth-card">
-        <div className="auth-tabs">
-          <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')} type="button">
-            Sign in
-          </button>
-          <button className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')} type="button">
-            Create account
-          </button>
-        </div>
-        <h2>{mode === 'login' ? 'Analyst access' : 'Create your workspace'}</h2>
-        <p className="muted">
-          {mode === 'login'
-            ? 'Sign in to view monitors, incidents and latency trends.'
-            : 'The first registered account becomes the workspace administrator.'}
-        </p>
-        {error && (
-          <div className="error">
-            <AlertTriangle size={17} /> {error}
+      <section className="auth-panel">
+        <div className="auth-card">
+          <div className="auth-tabs" role="tablist" aria-label="Account">
+            <button
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={mode === 'login' ? 'active' : ''}
+              onClick={() => setMode('login')}
+              type="button"
+            >
+              Sign in
+            </button>
+            <button
+              role="tab"
+              aria-selected={mode === 'register'}
+              className={mode === 'register' ? 'active' : ''}
+              onClick={() => setMode('register')}
+              type="button"
+            >
+              Create account
+            </button>
           </div>
-        )}
-        <form onSubmit={submit}>
-          {mode === 'register' && (
+          <h2>{mode === 'login' ? 'Sign in to your board' : 'Open a workspace'}</h2>
+          <p className="auth-sub">
+            {mode === 'login'
+              ? 'See monitors, incidents and latency trends.'
+              : 'The first registered account becomes the workspace administrator.'}
+          </p>
+          {error && (
+            <div className="error">
+              <AlertTriangle size={17} /> <span>{error}</span>
+            </div>
+          )}
+          <form onSubmit={submit}>
+            {mode === 'register' && (
+              <label className="field">
+                <span>Display name</span>
+                <input
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  placeholder="Alex Analyst"
+                  autoComplete="name"
+                  minLength={1}
+                  required
+                />
+              </label>
+            )}
             <label className="field">
-              <span>Display name</span>
+              <span>Email</span>
               <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="Alex Analyst"
-                autoComplete="name"
-                minLength={1}
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="analyst@example.com"
+                autoComplete="email"
                 required
               />
             </label>
-          )}
-          <label className="field">
-            <span>Email</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="analyst@example.com"
-              autoComplete="email"
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 8 characters"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              minLength={8}
-              required
-            />
-          </label>
-          <button className="btn primary wide" disabled={busy}>
-            {busy ? (
-              <>
-                <Loader2 size={16} className="spin" /> Please wait…
-              </>
-            ) : mode === 'login' ? (
-              <>
-                <Mail size={16} /> Sign in
-              </>
-            ) : (
-              <>
-                <Plus size={16} /> Create account
-              </>
-            )}
-          </button>
-        </form>
-        <p className="auth-note">
-          Demo deployments may disable registration after the first administrator is created.
-        </p>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 8 characters"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={8}
+                required
+              />
+            </label>
+            <button className="btn primary wide" disabled={busy}>
+              {busy ? (
+                <>
+                  <Loader2 size={16} className="spin" /> Please wait…
+                </>
+              ) : mode === 'login' ? (
+                <>
+                  <Mail size={16} /> Sign in
+                </>
+              ) : (
+                <>
+                  <Plus size={16} /> Create account
+                </>
+              )}
+            </button>
+          </form>
+          <p className="auth-note">
+            Demo deployments may disable registration after the first administrator is created.
+          </p>
+        </div>
       </section>
     </main>
   );
 }
 
 function StatusPill({ status }: { status: MonitorStatus }) {
-  return <span className={`status-pill ${status}`}>{status === 'unknown' ? 'PENDING' : status.toUpperCase()}</span>;
+  const label = status === 'unknown' ? 'Pending' : status === 'up' ? 'Up' : 'Down';
+  return (
+    <span className={`status ${status}`}>
+      <i aria-hidden="true" /> {label}
+    </span>
+  );
 }
 
 function StatCard({
@@ -357,30 +379,27 @@ function StatCard({
   tone: 'good' | 'bad' | 'warn' | 'neutral';
 }) {
   return (
-    <div className={`stat card ${tone}`}>
-      <div className="stat-top">
-        <span>{label}</span>
-        <span className="stat-icon">
-          <Icon size={17} />
-        </span>
-      </div>
-      <div className="stat-value">{value}</div>
-      <div className="muted tiny">{sub}</div>
+    <div className={`board-cell ${tone}`}>
+      <span className="cell-label">
+        <i className={`square ${tone}`} aria-hidden="true" />
+        {label}
+        <Icon size={14} className="cell-icon" aria-hidden="true" />
+      </span>
+      <b className="cell-value num">{value}</b>
+      <span className="cell-sub">{sub}</span>
     </div>
   );
 }
 
 function HostCard({ label, value, sub, icon: Icon }: { label: string; value: string; sub: string; icon: typeof Cpu }) {
   return (
-    <div className="card host-card">
-      <div className="stat-top">
-        <span>{label}</span>
-        <span className="stat-icon">
-          <Icon size={17} />
-        </span>
-      </div>
-      <div className="stat-value">{value}</div>
-      <div className="muted tiny">{sub}</div>
+    <div className="board-cell host-cell">
+      <span className="cell-label">
+        {label}
+        <Icon size={14} className="cell-icon" aria-hidden="true" />
+      </span>
+      <b className="cell-value num">{value}</b>
+      <span className="cell-sub">{sub}</span>
     </div>
   );
 }
@@ -648,21 +667,21 @@ export default function App() {
     <main className="shell">
       <header className="topbar">
         <div className="brand">
-          <div className="brandmark">
-            <Activity size={22} />
+          <div className="brandmark" aria-hidden="true">
+            <Activity size={20} />
           </div>
-          <div>
+          <div className="brandtext">
             <b>CloudPulse</b>
-            <span>SYNTHETIC MONITORING</span>
+            <span>Synthetic monitoring</span>
           </div>
         </div>
         <div className="top-actions">
           <span className="live">
-            <i /> LIVE MONITORING
+            <i /> Live
           </span>
           <span className="user-chip">
             <span className="avatar">{user.display_name.slice(0, 1).toUpperCase()}</span>
-            <span>
+            <span className="user-name">
               {user.display_name}
               <small>{user.role}</small>
             </span>
@@ -675,10 +694,8 @@ export default function App() {
 
       <section className="intro">
         <div>
-          <div className="eyebrow">OVERVIEW / UPTIME</div>
-          <h1>
-            Service <em>reliability</em>
-          </h1>
+          <p className="label">Overview</p>
+          <h1>Service reliability</h1>
           <p>Monitor endpoints, group failures into incidents and explain latency anomalies.</p>
         </div>
         <div className="intro-actions">
@@ -695,23 +712,23 @@ export default function App() {
       </section>
 
       {error && (
-        <div className="error">
-          <AlertTriangle size={17} /> {error}
+        <div className="error" role="alert">
+          <AlertTriangle size={17} /> <span>{error}</span>
           <button className="link" onClick={() => setError('')} type="button">
-            dismiss
+            Dismiss
           </button>
         </div>
       )}
       {notice && (
-        <div className="notice">
-          <CheckCircle2 size={17} /> {notice}
+        <div className="notice" role="status">
+          <CheckCircle2 size={17} /> <span>{notice}</span>
           <button className="link" onClick={() => setNotice('')} type="button">
-            dismiss
+            Dismiss
           </button>
         </div>
       )}
 
-      <section className="stats-grid">
+      <section className="board stats-board" aria-label="Workspace summary">
         <StatCard
           label="Monitors"
           value={String(stats.monitors)}
@@ -739,17 +756,17 @@ export default function App() {
       </section>
 
       {showForm && (
-        <section className="card add-form">
-          <div className="card-heading">
+        <section className="panel add-form">
+          <div className="panel-head">
             <div>
               <h2>Add a monitor</h2>
               <p>Private, loopback and metadata addresses are rejected before any request is made.</p>
             </div>
-            <Plus color="#6ee7b7" />
+            <Plus size={16} aria-hidden="true" />
           </div>
           {formError && (
-            <div className="error inline">
-              <AlertTriangle size={16} /> {formError}
+            <div className="error inline" role="alert">
+              <AlertTriangle size={16} /> <span>{formError}</span>
             </div>
           )}
           <form onSubmit={createMonitor}>
@@ -813,8 +830,10 @@ export default function App() {
       </div>
 
       {monitors.length === 0 ? (
-        <div className="card empty-state">
-          <Server size={26} />
+        <div className="panel empty-state">
+          <span className="empty-mark" aria-hidden="true">
+            <Server size={22} />
+          </span>
           <h3>No monitors yet</h3>
           <p>Add an HTTP endpoint to start collecting uptime and latency data.</p>
           <button className="btn primary" onClick={() => setShowForm(true)} type="button">
@@ -822,59 +841,70 @@ export default function App() {
           </button>
         </div>
       ) : (
-        <section className="monitor-grid">
+        <section className="monitor-board" aria-label="Monitors">
+          <div className="board-head" aria-hidden="true">
+            <span>Monitor</span>
+            <span>Uptime 24h</span>
+            <span>p95 latency</span>
+            <span>Last code</span>
+            <span>Checks</span>
+            <span>Status</span>
+            <span>Actions</span>
+          </div>
           {monitors.map((monitor) => (
             <article
               key={monitor.id}
-              className={`monitor-card card ${selected?.id === monitor.id ? 'selected' : ''}`}
+              className={`monitor-row ${selected?.id === monitor.id ? 'selected' : ''}`}
               onClick={() => setSelectedId(monitor.id)}
             >
-              <div className="monitor-head">
-                <div className="monitor-title">
-                  <b>{monitor.name}</b>
-                  <span className="monitor-url">{monitor.url}</span>
-                </div>
+              <div className="monitor-id">
+                <b>{monitor.name}</b>
+                <span className="monitor-url">{monitor.url}</span>
+              </div>
+              <div className="m-cell">
+                <small>Uptime 24h</small>
+                <b className="num">{formatPercent(monitor.uptime_ratio)}</b>
+              </div>
+              <div className="m-cell">
+                <small>p95 latency</small>
+                <b className="num">{formatMs(monitor.p95_latency_ms)}</b>
+              </div>
+              <div className="m-cell">
+                <small>Last code</small>
+                <b className="num">{monitor.last_status_code ?? '—'}</b>
+              </div>
+              <div className="m-cell">
+                <small>Checks</small>
+                <b className="num">{monitor.checks}</b>
+              </div>
+              <div className="m-state">
                 <StatusPill status={monitor.status} />
-              </div>
-              <div className="monitor-stats">
-                <div>
-                  <small>UPTIME 24H</small>
-                  <b>{formatPercent(monitor.uptime_ratio)}</b>
-                </div>
-                <div>
-                  <small>P95 LATENCY</small>
-                  <b>{formatMs(monitor.p95_latency_ms)}</b>
-                </div>
-                <div>
-                  <small>LAST CODE</small>
-                  <b>{monitor.last_status_code ?? '—'}</b>
-                </div>
-                <div>
-                  <small>CHECKS</small>
-                  <b>{monitor.checks}</b>
-                </div>
-              </div>
-              <div className="monitor-foot">
-                <span className="muted tiny">
-                  {monitor.last_checked_at ? `Checked ${formatTime(monitor.last_checked_at)}` : 'Not checked yet'}
+                <small>
+                  {monitor.last_checked_at ? formatTime(monitor.last_checked_at) : 'Not checked yet'}
                   {!monitor.active ? ' · paused' : ''}
-                </span>
-                <div className="monitor-actions" onClick={(event) => event.stopPropagation()}>
-                  <button
-                    className="btn ghost small"
-                    onClick={() => checkOne(monitor.id)}
-                    disabled={busyId === monitor.id || !monitor.active}
-                    type="button"
-                  >
-                    {busyId === monitor.id ? <Loader2 size={13} className="spin" /> : <Play size={13} />} Check
-                  </button>
-                  <button className="btn ghost small" onClick={() => toggleActive(monitor)} type="button">
-                    {monitor.active ? 'Pause' : 'Resume'}
-                  </button>
-                  <button className="btn danger small" onClick={() => removeMonitor(monitor)} type="button">
-                    <Trash2 size={13} />
-                  </button>
-                </div>
+                </small>
+              </div>
+              <div className="m-actions" onClick={(event) => event.stopPropagation()}>
+                <button
+                  className="btn ghost small"
+                  onClick={() => checkOne(monitor.id)}
+                  disabled={busyId === monitor.id || !monitor.active}
+                  aria-label={`Check ${monitor.name}`}
+                  type="button"
+                >
+                  {busyId === monitor.id ? <Loader2 size={13} className="spin" /> : <Play size={13} />} Check
+                </button>
+                <button className="btn ghost small" onClick={() => toggleActive(monitor)} type="button">
+                  {monitor.active ? 'Pause' : 'Resume'}
+                </button>
+                <button
+                  className="btn danger small"
+                  onClick={() => removeMonitor(monitor)}
+                  aria-label={`Delete ${monitor.name}`}
+                  type="button"
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
               {monitor.last_error && <div className="inline-error">{monitor.last_error}</div>}
             </article>
@@ -882,97 +912,106 @@ export default function App() {
         </section>
       )}
 
-      <section className="detail-grid">
-        <div className="card chart-card">
-          <div className="card-heading">
-            <div>
-              <h2>{selected ? `${selected.name} — latency` : 'Latency timeline'}</h2>
-              <p>Response time across the latest {checks.length} checks</p>
+      <section className="band">
+        <div className="detail-grid">
+          <div className="chart-card">
+            <div className="card-heading">
+              <div>
+                <h2>{selected ? `${selected.name} latency` : 'Latency timeline'}</h2>
+                <p>Response time across the latest {checks.length} checks</p>
+              </div>
+              <span className="legend">
+                <i /> Response ms
+              </span>
             </div>
-            <span className="legend">
-              <i className="lat-dot" /> Response ms
-            </span>
+            <div className="chart">
+              {chartData.length ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData}>
+                    <defs>
+                      <linearGradient id="latencyFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#f4b522" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#f4b522" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#2f343b" strokeDasharray="2 4" />
+                    <XAxis dataKey="time" tick={{ fill: '#a6acb5', fontSize: 10 }} minTickGap={35} />
+                    <YAxis tick={{ fill: '#a6acb5', fontSize: 10 }} width={48} />
+                    <Tooltip
+                      contentStyle={{
+                        background: '#0a0d13',
+                        border: '2px solid #34383f',
+                        borderRadius: 0,
+                        color: '#edf0f4',
+                        fontFamily: '"Chivo Mono", monospace',
+                        fontSize: 11,
+                      }}
+                      formatter={(value) => [`${Number(value ?? 0).toFixed(0)} ms`, 'Latency'] as [string, string]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="latency"
+                      name="Latency"
+                      stroke="#f4b522"
+                      fill="url(#latencyFill)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="empty">
+                  <Timer size={22} /> Run a check to build the latency timeline.
+                </div>
+              )}
+            </div>
           </div>
-          <div className="chart">
-            {chartData.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="latencyFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#6ee7b7" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="#202b3e" strokeDasharray="3 5" />
-                  <XAxis dataKey="time" tick={{ fill: '#7f8da5', fontSize: 10 }} minTickGap={35} />
-                  <YAxis tick={{ fill: '#7f8da5', fontSize: 10 }} width={48} />
-                  <Tooltip
-                    contentStyle={{ background: '#101a2b', border: '1px solid #29364b', borderRadius: 10, color: '#e7edf7' }}
-                    formatter={(value) => [`${Number(value ?? 0).toFixed(0)} ms`, 'Latency'] as [string, string]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="latency"
-                    name="Latency"
-                    stroke="#6ee7b7"
-                    fill="url(#latencyFill)"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+
+          <div className="checks-card">
+            <div className="card-heading">
+              <div>
+                <h2>Recent checks</h2>
+                <p>{selected ? selected.name : 'Select a monitor'}</p>
+              </div>
+              <Clock3 size={16} aria-hidden="true" />
+            </div>
+            {checks.length ? (
+              <div className="checks">
+                {checks
+                  .slice(-12)
+                  .reverse()
+                  .map((check) => (
+                    <div className="check-row" key={check.id}>
+                      <span className={`dot ${check.ok ? 'good' : 'bad'}`} />
+                      <span className="mono">{new Date(check.checked_at).toLocaleTimeString()}</span>
+                      <span className={`code ${check.ok ? 'good' : 'bad'}`}>{check.status_code ?? 'ERR'}</span>
+                      <span className="mono ms">{check.response_ms != null ? `${check.response_ms.toFixed(0)} ms` : '—'}</span>
+                    </div>
+                  ))}
+              </div>
             ) : (
-              <div className="empty">
-                <Timer size={24} /> Run a check to build the latency timeline.
+              <div className="empty small-empty">
+                <Clock3 size={18} /> No checks recorded for this monitor.
               </div>
             )}
           </div>
         </div>
-
-        <div className="card checks-card">
-          <div className="card-heading">
-            <div>
-              <h2>Recent checks</h2>
-              <p>{selected ? selected.name : 'Select a monitor'}</p>
-            </div>
-            <Clock3 color="#7aa7ff" />
-          </div>
-          {checks.length ? (
-            <div className="checks">
-              {checks
-                .slice(-12)
-                .reverse()
-                .map((check) => (
-                  <div className="check-row" key={check.id}>
-                    <span className={`dot ${check.ok ? 'good' : 'bad'}`} />
-                    <span className="mono">{new Date(check.checked_at).toLocaleTimeString()}</span>
-                    <span className={`code ${check.ok ? 'good' : 'bad'}`}>{check.status_code ?? 'ERR'}</span>
-                    <span className="mono muted">{check.response_ms != null ? `${check.response_ms.toFixed(0)} ms` : '—'}</span>
-                  </div>
-                ))}
-            </div>
-          ) : (
-            <div className="empty small-empty">
-              <Clock3 size={20} /> No checks recorded for this monitor.
-            </div>
-          )}
-        </div>
       </section>
 
       <section className="bottom-grid">
-        <div className="card">
+        <div className="panel">
           <div className="card-heading">
             <div>
               <h2>Incidents</h2>
               <p>Consecutive failures grouped into a single incident</p>
             </div>
-            <AlertTriangle color="#fbbf24" />
+            <AlertTriangle size={16} aria-hidden="true" />
           </div>
           {incidents.length ? (
             <div className="event-list">
               {incidents.slice(0, 6).map((incident) => (
                 <div className="event" key={incident.id}>
-                  <span className={`severity ${incident.status === 'open' ? 'critical' : 'resolved'}`} />
+                  <span className={`severity ${incident.status === 'open' ? 'critical' : 'resolved'}`} aria-hidden="true" />
                   <div>
                     <b>
                       {incident.monitor ?? 'Monitor'} · {incident.status}
@@ -988,24 +1027,24 @@ export default function App() {
             </div>
           ) : (
             <div className="empty small-empty">
-              <ShieldCheck size={20} /> No incidents recorded.
+              <ShieldCheck size={18} /> No incidents recorded.
             </div>
           )}
         </div>
 
-        <div className="card">
+        <div className="panel">
           <div className="card-heading">
             <div>
               <h2>Latency anomalies</h2>
               <p>Rolling z-score deviations from the recent baseline</p>
             </div>
-            <Activity color="#c4a7ff" />
+            <Activity size={16} aria-hidden="true" />
           </div>
           {anomalies.length ? (
             <div className="event-list">
               {anomalies.slice(0, 6).map((anomaly) => (
                 <div className="event" key={anomaly.id}>
-                  <span className="severity anomaly" />
+                  <span className="severity anomaly" aria-hidden="true" />
                   <div>
                     <b>
                       {anomaly.monitor ?? 'Monitor'} · {anomaly.value.toFixed(0)} ms
@@ -1020,7 +1059,7 @@ export default function App() {
             </div>
           ) : (
             <div className="empty small-empty">
-              <Clock3 size={20} /> Baseline needs at least 8 successful checks.
+              <Clock3 size={18} /> Baseline needs at least 8 successful checks.
             </div>
           )}
         </div>
@@ -1032,7 +1071,7 @@ export default function App() {
             <h2>Local host agent</h2>
             <span>Optional · serverless deployments disable host counters</span>
           </div>
-          <div className="host-grid">
+          <div className="board host-grid">
             <HostCard
               label="CPU"
               value={`${system.metrics.cpu.toFixed(1)}%`}
