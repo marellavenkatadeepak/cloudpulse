@@ -159,7 +159,7 @@ backend/
     db.py               SQLAlchemy models and bootstrap
     schemas.py          Pydantic models
     config.py           Settings and DB URL normalization
-  tests/                Pytest suite (43 tests)
+  tests/                Pytest suite (48 tests)
   requirements.txt
   requirements-dev.txt
   vercel.json
@@ -228,7 +228,7 @@ cd backend
 pytest -q
 ```
 
-Current status: **45 passed**. The suite covers SSRF blocking, auth, monitor ownership, checks, incidents, anomalies, rate limiting, Prometheus output, cron secrets and host-metric toggling.
+Current status: **48 passed**. The suite covers SSRF blocking, auth, monitor ownership, checks, incidents, anomalies, rate limiting, Prometheus output, cron secrets and host-metric toggling.
 
 ---
 
@@ -441,7 +441,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Host agent | Optional `psutil` counters with 60-minute history |
 | Deployment | Vercel Python 3.12 API + Vite frontend + Neon PostgreSQL, verified end-to-end |
 | CI/CD | GitHub Actions tests/build + scheduled checks, Dependabot |
-| Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, FastAPI 0.165, uvicorn 0.55, React 19.3, Vite 8.4, TypeScript 7, Recharts 3, lucide-react 1.84; all 45 tests and production builds green |
+| Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, FastAPI 0.165, uvicorn 0.55, React 19.3, Vite 8.4, TypeScript 7, Recharts 3, lucide-react 1.84; all 48 tests and production builds green |
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 | Security hardening | Added API/frontend security headers; removed demo accounts from production (rate limiting and the security model were already in place) |
 | Distributed rate limiting | Moved auth/check limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
