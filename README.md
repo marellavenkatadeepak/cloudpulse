@@ -457,6 +457,15 @@ Built **CloudPulse**, a synthetic uptime and latency monitoring platform with Re
 
 ---
 
+## Related Projects
+
+Part of a three-project portfolio:
+
+- [CodeLens](https://codelens-rosy.vercel.app) — AI-assisted static code review.
+- [Sentinel](https://sentinel-green-tau.vercel.app) — explainable phishing and URL threat triage.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
