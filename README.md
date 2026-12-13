@@ -18,8 +18,15 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 
 ---
 
+## Screenshots
+
+![CloudPulse sign-in screen in the Wayfind operations theme](docs/screenshots/cloudpulse-access.jpg)
+
+---
+
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
