@@ -455,6 +455,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
 | Interface redesign | Rebuilt auth and dashboard in the Wayfind operations system: Chivo Mono, square 2px ink rules, ruled monitor board, one ink plate for the chart and checks, cobalt live marks and amber figures |
 | Final QA | Re-ran the 48-test suite, corrected the documented test count, confirmed the CI build is green, and re-verified live health, Prometheus metrics, dashboard rendering and security headers |
+| Social previews | Added Open Graph and Twitter card metadata with the sign-in screenshot so shared demo links render a real preview; verified live |
 
 ---
 
