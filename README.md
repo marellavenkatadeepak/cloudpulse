@@ -18,6 +18,22 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 
 ---
 
+## How to read the code
+
+Follow a result from the [HTTP checker](backend/app/checker.py) to `record_check` in the [monitoring engine](backend/app/engine.py). The engine records incidents and compares latency with previous observations.
+
+After backend setup, run `python -m pytest -q tests/test_engine.py tests/test_ssrf.py` from `backend/`. A new monitor needs a history of observations before a latency baseline is useful. Scheduled coverage depends on the check runner staying active.
+
+```mermaid
+flowchart LR
+    Check[HTTP check] --> Engine[Monitoring engine]
+    Engine --> DB[(Check history)]
+    DB --> API[FastAPI]
+    API --> UI[React dashboard]
+```
+
+Individual project by Marella Venkata Deepak. Automated dependency updates are tracked separately.
+
 ## Screenshots
 
 ![CloudPulse sign-in screen in the Wayfind operations theme](docs/screenshots/cloudpulse-access.jpg)
@@ -35,7 +51,7 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 - [Quick Start](#quick-start)
 - [Configuration](#configuration)
 - [API Reference](#api-reference)
-- [Testing](#testing)
+- [Testing](#tests)
 - [Docker & Observability Stack](#docker--observability-stack)
 - [CI/CD & Scheduled Checks](#cicd--scheduled-checks)
 - [Deployment](#deployment)
