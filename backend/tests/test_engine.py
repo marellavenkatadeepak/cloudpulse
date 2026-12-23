@@ -85,3 +85,38 @@ def test_latency_anomaly_persisted_after_baseline(monkeypatch):
         assert db.query(engine.LatencyAnomaly).filter(engine.LatencyAnomaly.monitor_id == monitor.id).count() >= 1
     finally:
         db.close()
+
+
+def test_first_failure_skips_history_and_incident_reads(monkeypatch):
+    from sqlalchemy import event
+
+    monkeypatch.setattr(config, "FAILURE_THRESHOLD", 2)
+    with SessionLocal() as db:
+        monitor = _new_monitor(db)
+        statements = []
+
+        def observe(conn, cursor, sql, parameters, context, many):
+            statements.append(sql.lower())
+
+        event.listen(db.get_bind(), "before_cursor_execute", observe)
+        try:
+            engine.record_check(db, monitor, _result(False, status_code=503))
+        finally:
+            event.remove(db.get_bind(), "before_cursor_execute", observe)
+        assert not any("from incidents" in sql or "order by" in sql for sql in statements)
+        assert monitor.consecutive_failures == 1
+
+
+def test_backfill_does_not_replace_newer_status():
+    from datetime import timedelta
+
+    with SessionLocal() as db:
+        monitor = _new_monitor(db)
+        db.add(engine.MonitorCheck(monitor_id=monitor.id, ok=1, response_ms=15))
+        db.flush()
+        db.add(engine.MonitorCheck(monitor_id=monitor.id, ok=0,
+                                   checked_at=engine.utcnow() - timedelta(hours=1)))
+        db.commit()
+        payload = engine.monitor_payload(db, monitor)
+        assert payload["status"] == "up"
+        assert payload["uptime_ratio"] == 50

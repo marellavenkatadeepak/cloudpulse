@@ -55,18 +55,20 @@ def _percentile(values: list[float], percentile: float) -> float | None:
 def record_check(db, monitor, result: dict, triggered_by: str = "manual") -> dict:
     """Persist a check, update incidents and detect latency anomalies."""
     now = utcnow()
-    history = [
-        row[0]
-        for row in db.query(MonitorCheck.response_ms)
-        .filter(
-            MonitorCheck.monitor_id == monitor.id,
-            MonitorCheck.ok == 1,
-            MonitorCheck.response_ms.isnot(None),
-        )
-        .order_by(MonitorCheck.id.desc())
-        .limit(30)
-        .all()
-    ]
+    history = []
+    if result["ok"] and result.get("response_ms") is not None:
+        history = [
+            row[0]
+            for row in db.query(MonitorCheck.response_ms)
+            .filter(
+                MonitorCheck.monitor_id == monitor.id,
+                MonitorCheck.ok == 1,
+                MonitorCheck.response_ms.isnot(None),
+            )
+            .order_by(MonitorCheck.checked_at.desc(), MonitorCheck.id.desc())
+            .limit(30)
+            .all()
+        ]
 
     check = MonitorCheck(
         monitor_id=monitor.id,
@@ -109,12 +111,12 @@ def record_check(db, monitor, result: dict, triggered_by: str = "manual") -> dic
             anomaly_event = {"id": row.id, "monitor_id": monitor.id, **anomaly, "created_at": now.isoformat()}
     else:
         monitor.consecutive_failures = (monitor.consecutive_failures or 0) + 1
-        open_incident = (
-            db.query(Incident)
-            .filter(Incident.monitor_id == monitor.id, Incident.status == "open")
-            .first()
-        )
         if monitor.consecutive_failures >= config.FAILURE_THRESHOLD:
+            open_incident = (
+                db.query(Incident)
+                .filter(Incident.monitor_id == monitor.id, Incident.status == "open")
+                .first()
+            )
             cause = result.get("error") or "Check failed"
             if open_incident:
                 open_incident.failure_count = monitor.consecutive_failures
@@ -141,7 +143,7 @@ def monitor_payload(db, monitor, hours: int = 24) -> dict:
     checks = (
         db.query(MonitorCheck)
         .filter(MonitorCheck.monitor_id == monitor.id, MonitorCheck.checked_at >= since)
-        .order_by(MonitorCheck.id.desc())
+        .order_by(MonitorCheck.checked_at.desc(), MonitorCheck.id.desc())
         .limit(2000)
         .all()
     )
