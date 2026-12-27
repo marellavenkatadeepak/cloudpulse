@@ -372,3 +372,24 @@ footer a:hover { color: var(--color-accent); }
   .m-state { align-items: flex-start; flex-direction: column; }
   .m-state small { text-align: left; }
 }
+
+.trace{padding:20px;margin:0 0 22px;max-width:540px;background:linear-gradient(120deg,#081b44,#1c3ea0);color:#fff;border-radius:14px}
+.trace figcaption,.trace p{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;color:inherit;font:12px/1.45 monospace}
+.trace figcaption span,.trace b{color:#9bf6ff}
+.trace-bars{height:90px;display:flex;align-items:flex-end;gap:1%;margin:12px 0 18px;background:repeating-linear-gradient(#ffffff19 0 1px,transparent 1px 30px)}
+.trace-bars i{flex:1;border-radius:3px;background:linear-gradient(#97fcff,#3086f5);transform-origin:bottom}
+.trace-bars i.outage{background:repeating-linear-gradient(135deg,#ffb69b 0 4px,#fa7860 4px 8px)}
+.auth-hero{gap:24px}
+@media(max-width:900px){
+ .auth-hero{gap:18px;padding:20px}
+ .auth-copy h1{font-size:clamp(32px,7vw,46px)}
+ .auth-hero .feature-list,.auth-hero .auth-meta,.auth-copy .label{display:none}
+ .auth-lead{margin:10px 0 14px}
+ .trace{padding:14px;margin:0}
+ .trace-bars{height:50px}
+ .trace p{font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .trace-bars i{animation:trace-grow .55s ease-out}
+ @keyframes trace-grow{from{transform:scaleY(.15)}}
+}

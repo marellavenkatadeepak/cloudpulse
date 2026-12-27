@@ -240,6 +240,14 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
             Monitor any HTTP service, record response times, group repeated failures into incidents and explain latency
             anomalies with a rolling z-score.
           </p>
+          <figure className="trace">
+            <figcaption>Sample checks <span>Last 24 hours</span></figcaption>
+            <div className="trace-bars" aria-hidden="true">
+              {[32,35,29,29,33,40,42,38,30,52,82,98,96,82,54,43,35,32,30,34,36,31,35,32].map((h,i)=>
+                <i key={i} style={{height:h+'%'}} className={i>=10 && i<=13?'outage':''}/>)}
+            </div>
+            <p>Four consecutive failures <b>→</b> One incident <b>→</b> Recovered</p>
+          </figure>
           <ul className="feature-list">
             <li>
               <ShieldCheck size={17} />
