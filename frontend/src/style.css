@@ -393,3 +393,22 @@ footer a:hover { color: var(--color-accent); }
  .trace-bars i{animation:trace-grow .55s ease-out}
  @keyframes trace-grow{from{transform:scaleY(.15)}}
 }
+
+
+.trace [role=group]{display:flex;gap:4px;border-bottom:1px solid #ffffff40}
+.trace button{flex:1;min-height:44px;background:none;color:#d1e1ff;font-size:12px;border:0;border-bottom:3px solid transparent}
+.trace button[aria-pressed=true]{color:white;border-color:#9bf6ff;font-weight:bold}
+.trace button:focus-visible{outline:2px solid white}
+.trace-bars i[data-active=false]{opacity:.36}
+.trace p{margin-top:12px;font:14px/1.45 system-ui;min-height:2.9em;align-items:start}
+.auth-tabs button,.monitor-board button{min-height:44px}
+@media(max-width:600px){
+ .trace figcaption,.trace button{font-size:11px;padding-inline:0}
+ .trace p{font-size:13px}
+ .auth-hero{gap:12px;padding:16px}
+ .trace-bars{margin-bottom:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .trace-bars i{transition:opacity .2s ease}
+ .trace button{transition:border-color .18s,color .18s}
+}

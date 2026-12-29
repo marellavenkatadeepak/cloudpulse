@@ -190,6 +190,12 @@ const emptyStats: Stats = {
   anomalies_24h: 0,
 };
 
+const stages = [
+  {name:'Healthy', start:0, end:10, detail:'10 checks passed before the first failure.'},
+  {name:'Incident', start:10, end:14, detail:'Four failed checks grouped into one incident.'},
+  {name:'Recovery', start:14, end:24, detail:'Service recovered and the next ten checks passed.'},
+]
+
 function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -198,6 +204,7 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [stage, setStage] = useState(stages[1])
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -237,16 +244,19 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
           <p className="label">Uptime, latency, incidents</p>
           <h1>Know before your users do.</h1>
           <p className="auth-lead">
-            Monitor any HTTP service, record response times, group repeated failures into incidents and explain latency
-            anomalies with a rolling z-score.
+            Track uptime and latency. See when a service failed and when it recovered.
           </p>
           <figure className="trace">
-            <figcaption>Sample checks <span>Last 24 hours</span></figcaption>
+            <figcaption>Sample checks <span>24 hourly checks</span></figcaption>
             <div className="trace-bars" aria-hidden="true">
               {[32,35,29,29,33,40,42,38,30,52,82,98,96,82,54,43,35,32,30,34,36,31,35,32].map((h,i)=>
-                <i key={i} style={{height:h+'%'}} className={i>=10 && i<=13?'outage':''}/>)}
+                <i key={i} data-active={i>=stage.start && i<stage.end} style={{height:h+'%'}} className={i>=10 && i<=13?'outage':''}/>)}
             </div>
-            <p>Four consecutive failures <b>→</b> One incident <b>→</b> Recovered</p>
+            <div role="group" aria-label="Sample timeline">
+              {stages.map(item=><button type="button" key={item.name} aria-pressed={stage===item}
+                onClick={()=>setStage(item)}>{item.name}</button>)}
+            </div>
+            <p aria-live="polite">{stage.detail}</p>
           </figure>
           <ul className="feature-list">
             <li>
@@ -264,7 +274,7 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
           </ul>
         </div>
         <div className="auth-meta">
-          <span className="live"><i /> Live checks</span>
+          <span>HTTP monitoring</span>
           <span>FastAPI · PostgreSQL · React · Prometheus</span>
         </div>
       </section>
