@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Passkeys from './Passkeys';
 import GithubIcon from './GithubIcon';
 
 const names = {google: 'Google', github: 'GitHub'};
@@ -67,9 +68,9 @@ export default function SocialAuth({account=false}:{account?:boolean}) {
   }
 
   const message=notice && <p role="status" className="oauth-notice">{notice}</p>;
-  if(!providers.length) return message || null;
   if(account) return <div className="oauth-account">
     <details open={!!notice}><summary>Sign-in methods</summary>
+      <Passkeys account/>
       <div className="oauth-actions">{providers.map(p=>
         <button type="button" key={p} disabled={busy||linked.includes(p)} onClick={()=>link(p)}>
           <Mark provider={p}/>{linked.includes(p)?names[p]+' connected':'Connect '+names[p]}
@@ -78,6 +79,7 @@ export default function SocialAuth({account=false}:{account?:boolean}) {
     </details>
   </div>;
   return <div className="oauth-actions">
+    <Passkeys account={false}/>
     {providers.map(p=><a key={p} href={'/api/auth/'+p+'/start'}><Mark provider={p}/>Continue with {names[p]}</a>)}
     {message}
     <div className="oauth-separator">or use email</div>

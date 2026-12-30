@@ -15,7 +15,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from . import social, auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
+from . import passkeys, social, auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
 from .db import (
     AuditLog,
     HostSnapshot,
@@ -684,3 +684,4 @@ def auth_rate_limit(request: Request) -> None:
 
 
 social.install(app, get_db, get_current_user, auth_rate_limit)
+passkeys.install(app, get_db, get_current_user, auth_rate_limit)

@@ -13,3 +13,14 @@ Use `OAUTH_ORIGIN=https://cloudpulse-inky.vercel.app` in production. For develop
 The browser obtains enabled providers from `GET /api/auth/providers`. The backend exchanges a code with PKCE, checks the provider identity and verified email, and sets the existing session and CSRF cookies. Access to an existing account requires its linked provider ID or an explicit connection through **Sign-in methods** while signed in. Never add client secrets to frontend variables or source control.
 
 New social accounts have the analyst role. Existing registration restrictions apply. Provision the initial administrator through the existing email registration workflow before enabling sign-up.
+
+## Passkeys
+
+Sign in with an existing method, open **Sign-in methods** and choose **Add passkey**.
+The browser asks for a screen lock or security key. Name the passkey to recognize it later.
+Use **Sign in with a passkey** on the same site. Each app has its own credentials.
+Adding or removing a passkey requires a sign-in within the last ten minutes.
+Removing a passkey revokes it on this account. Remove its local copy in your password manager separately.
+
+The server derives the relying party ID from the hostname of OAUTH_ORIGIN. Set that variable to the exact frontend origin, including the port for local development. Use HTTPS in production or localhost in development.
+The server stores credential IDs, public keys, user handles and usage metadata. Each challenge expires in three minutes and is single-use.
