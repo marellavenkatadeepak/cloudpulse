@@ -106,3 +106,37 @@ def test_disabled_signup(client, provider, monkeypatch):
     monkeypatch.setattr(social.config, "REGISTRATION_ENABLED", False)
     assert finish(client, "google", start(client, "google")) == "disabled"
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_firebase_google(client, monkeypatch):
+    import time
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from app import firebase_google as fb
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setenv("FIREBASE_WEB_API_KEY", "public-test-config")
+    monkeypatch.setattr(fb, "public_key", lambda kid: key.public_key())
+    monkeypatch.setattr(social, "ORIGIN", "http://testserver")
+    now = int(time.time())
+    profile = {"aud": fb.PROJECT, "iss": "https://securetoken.google.com/" + fb.PROJECT,
+               "sub": "uid", "iat": now, "auth_time": now, "exp": now + 600,
+               "email_verified": True, "email": "fresh-google@example.org",
+               "firebase": {"sign_in_provider": "google.com", "identities": {"google.com": ["123456"]}}}
+
+    def exchange(origin=social.ORIGIN, link=False, **changes):
+        token = jwt.encode({**profile, **changes}, key, algorithm="RS256", headers={"kid": "test"})
+        return client.post("/api/auth/firebase", json={"idToken": token, "link": link},
+                           headers={"Origin": origin, "X-CSRF-Token": client.cookies.get(social.auth.CSRF_COOKIE, "")})
+
+    assert client.get("/api/auth/firebase").json()["projectId"] == fb.PROJECT
+    assert exchange(origin="https://example.org").status_code == 403
+    for invalid in ({"aud": "other"}, {"email_verified": False}, {"auth_time": now - 600},
+                    {"firebase": {**profile["firebase"], "sign_in_provider": "password"}}):
+        assert exchange(**invalid).status_code == 401
+    assert exchange().json() == {"status": "success"}
+    assert "google" in client.get("/api/auth/connections").json()
+    assert exchange(link=True).json() == {"status": "linked"}
+    client.cookies.clear()
+    profile["firebase"]["identities"]["google.com"] = ["other"]
+    assert exchange().json() == {"status": "existing"}

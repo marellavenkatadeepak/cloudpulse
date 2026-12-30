@@ -27,6 +27,7 @@ function Mark({provider}:{provider:Provider}) {
 
 export default function SocialAuth({account=false}:{account?:boolean}) {
   const [providers,setProviders]=useState<Provider[]>([]);
+  const [google,setGoogle]=useState<() => Promise<string>>();
   const [linked,setLinked]=useState<string[]>([]);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
@@ -45,7 +46,19 @@ export default function SocialAuth({account=false}:{account?:boolean}) {
       const entries=await response.json();
       return Array.isArray(entries)?entries:[];
     }
-    list('providers').then(items=>{
+    list('providers').then(async items=>{
+      if(alive && items.includes('google')) {
+        setProviders(items.includes('github')?['github']:[]);
+        const response=await fetch('/api/auth/firebase',{cache:'no-store'});
+        if(!response.ok) return;
+        const config=await response.json();
+        if(config) {
+          const {prepareGoogle}=await import('./googleLogin');
+          if(!alive) return;
+          const login=prepareGoogle(config);
+          setGoogle(()=>login);
+        }
+      }
       if(alive) setProviders((['google','github'] as const).filter(key=>items.includes(key)));
     }).catch(()=>{});
     if(account) list('connections').then(items=>{if(alive)setLinked(items)}).catch(()=>{});
@@ -56,13 +69,32 @@ export default function SocialAuth({account=false}:{account?:boolean}) {
     setBusy(true);
     try {
       const cookie=document.cookie.split('; ').find(c=>c.startsWith('cloudpulse_csrf='));
+      if(provider==='google' && google) {
+        const idToken=await google();
+        const response=await fetch('/api/auth/firebase',{
+          method:'POST',
+          headers:{'Content-Type':'application/json','X-CSRF-Token':decodeURIComponent(cookie?.split('=')[1]||'')},
+          body:JSON.stringify({idToken,link:account}),
+        });
+        if(!response.ok) throw Error();
+        const {status}=await response.json();
+        if(status==='success'||status==='linked') location.assign('/?signin='+status);
+        else { setBusy(false); setNotice(notices[status]||notices.failed); }
+        return;
+      }
       const response=await fetch('/api/auth/'+provider+'/link',{
         method:'POST',headers:{'X-CSRF-Token':decodeURIComponent(cookie?.split('=')[1]||'')},
       });
       if(!response.ok) throw Error();
       location.assign((await response.json()).url);
-    } catch {
+    } catch (error) {
       setBusy(false);
+      if(provider==='google' && google) {
+        const code=(error as {code?:string}).code;
+        setNotice(code==='auth/popup-closed-by-user'?notices.cancelled:
+          code==='auth/popup-blocked'?'Allow pop-ups for this site and try again.':notices.failed);
+        return;
+      }
       setNotice('Could not connect your account. Sign in again and retry.');
     }
   }
@@ -80,7 +112,9 @@ export default function SocialAuth({account=false}:{account?:boolean}) {
   </div>;
   return <div className="oauth-actions">
     <Passkeys account={false}/>
-    {providers.map(p=><a key={p} href={'/api/auth/'+p+'/start'}><Mark provider={p}/>Continue with {names[p]}</a>)}
+    {providers.map(p=>p==='google' && google ?
+      <button key={p} type="button" disabled={busy} onClick={()=>link(p)}><Mark provider={p}/>Continue with Google</button>
+      : <a key={p} href={'/api/auth/'+p+'/start'}><Mark provider={p}/>Continue with {names[p]}</a>)}
     {message}
     <div className="oauth-separator">or use email</div>
   </div>;

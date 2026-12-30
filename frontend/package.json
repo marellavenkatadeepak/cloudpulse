@@ -9,6 +9,8 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.8",
+    "@firebase/auth": "^1.13.13",
     "@simplewebauthn/browser": "14.2.0",
     "lucide-react": "1.84.0",
     "react": "19.3.1",

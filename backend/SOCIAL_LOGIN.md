@@ -24,3 +24,12 @@ Removing a passkey revokes it on this account. Remove its local copy in your pas
 
 The server derives the relying party ID from the hostname of OAUTH_ORIGIN. Set that variable to the exact frontend origin, including the port for local development. Use HTTPS in production or localhost in development.
 The server stores credential IDs, public keys, user handles and usage metadata. Each challenge expires in three minutes and is single-use.
+
+## Google through Firebase Spark
+
+Set FIREBASE_WEB_API_KEY on the production API to this project's public Firebase web key.
+The matching project ID is pinned in app/firebase_google.py. Enable only Google in Firebase
+Authentication and authorize the production frontend hostname. No service account is needed.
+The browser uses in-memory Firebase auth only during the popup. The API checks Google's
+signature, project, provider and recent authentication before issuing its own session.
+To connect an existing account, sign in first and choose Connect Google in Sign-in methods.
