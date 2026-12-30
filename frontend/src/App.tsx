@@ -1,3 +1,4 @@
+import SocialAuth from './SocialAuth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -305,13 +306,14 @@ function AuthView({ onAuthenticated }: { onAuthenticated: (user: User) => void }
           <p className="auth-sub">
             {mode === 'login'
               ? 'See monitors, incidents and latency trends.'
-              : 'The first registered account becomes the workspace administrator.'}
+              : 'Social sign-up creates an analyst account.'}
           </p>
           {error && (
             <div className="error">
               <AlertTriangle size={17} /> <span>{error}</span>
             </div>
           )}
+          <SocialAuth/>
           <form onSubmit={submit}>
             {mode === 'register' && (
               <label className="field">
@@ -709,6 +711,7 @@ export default function App() {
           </button>
         </div>
       </header>
+      <SocialAuth account/>
 
       <section className="intro">
         <div>

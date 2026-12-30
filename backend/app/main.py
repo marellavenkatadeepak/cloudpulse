@@ -15,7 +15,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from . import auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
+from . import social, auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
 from .db import (
     AuditLog,
     HostSnapshot,
@@ -677,3 +677,10 @@ async def cron_check(request: Request, db: Session = Depends(get_db)):
         "retention": cleanup,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
+
+def auth_rate_limit(request: Request) -> None:
+    ratelimit.enforce(request, "auth", config.RATE_LIMIT_AUTH, config.RATE_LIMIT_WINDOW_SECONDS)
+
+
+social.install(app, get_db, get_current_user, auth_rate_limit)
