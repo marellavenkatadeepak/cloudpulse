@@ -1,3 +1,4 @@
+import Reliability from './Reliability';
 import SocialAuth from './SocialAuth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -731,6 +732,8 @@ export default function App() {
           </button>
         </div>
       </section>
+
+      <Reliability monitors={monitors} incidents={incidents} request={request}/>
 
       {error && (
         <div className="error" role="alert">

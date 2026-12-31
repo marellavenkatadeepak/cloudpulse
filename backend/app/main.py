@@ -15,7 +15,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from . import passkeys, social, auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
+from . import reliability, passkeys, social, auth, checker, config, engine, monitor, prometheus, ratelimit, ssrf
 from .db import (
     AuditLog,
     HostSnapshot,
@@ -347,6 +347,7 @@ def delete_monitor(
 ):
     row = get_owned_monitor(db, current_user, monitor_id)
     name = row.name
+    reliability.cleanup(db, row.id)
     db.query(MonitorCheck).filter(MonitorCheck.monitor_id == row.id).delete(synchronize_session=False)
     db.query(Incident).filter(Incident.monitor_id == row.id).delete(synchronize_session=False)
     db.query(LatencyAnomaly).filter(LatencyAnomaly.monitor_id == row.id).delete(synchronize_session=False)
@@ -683,5 +684,6 @@ def auth_rate_limit(request: Request) -> None:
     ratelimit.enforce(request, "auth", config.RATE_LIMIT_AUTH, config.RATE_LIMIT_WINDOW_SECONDS)
 
 
+reliability.install(app, get_db, get_current_user, enforce_check_limit, audit)
 social.install(app, get_db, get_current_user, auth_rate_limit)
 passkeys.install(app, get_db, get_current_user, auth_rate_limit)
