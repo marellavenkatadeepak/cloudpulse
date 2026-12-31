@@ -50,7 +50,16 @@ def correlate(repo, start, path=""):
         out["gaps"].append("GitHub unavailable. Check the public repo, path and API quota.")
         return out
     try:
-        review = httpx.post(REVIEW, json={"files": patches}, timeout=15).raise_for_status().json()
+        for attempt in range(2):
+            try:
+                result = httpx.post(REVIEW, json={"files": patches}, timeout=15)
+                if result.status_code in (502, 503, 504) and not attempt:
+                    continue
+                review = result.raise_for_status().json()
+                break
+            except (httpx.TimeoutException, httpx.NetworkError):
+                if attempt:
+                    raise
         if review["engine"] != "CodeLens" or not isinstance(review["findings"], list):
             raise ValueError()
         out["review"] = review
