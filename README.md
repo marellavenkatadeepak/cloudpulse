@@ -20,7 +20,11 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 
 ## Screenshots
 
-![CloudPulse sign-in screen in the Wayfind operations theme](docs/screenshots/cloudpulse-access.jpg)
+![CloudPulse dashboard with synthetic monitoring data](docs/screenshots/cloudpulse-dashboard.jpg)
+
+The screenshot uses synthetic data. To investigate an example, sign in and select **Incident workbench → Replay sample outage**. Compare a network outage with a checkout code regression. An HTTP error response shows a service answered the request. Inspect the status change in the [checkout fixture](https://github.com/marellavenkatadeepak/cloudpulse-sre-demo) before attributing it to a deployment.
+
+The checks are simulated. GitHub history and the CodeLens review are live inputs. The suggested cause still needs deployment evidence. [Replay instructions and limitations](INCIDENT_WORKBENCH.md).
 
 ---
 
