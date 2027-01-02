@@ -129,6 +129,7 @@ export default function Reliability({monitors,incidents,request}:Props){
     {open&&<div className="srBody">
       <div className="srrow"><h2>Service dependencies</h2>
         <button className="btn ghost" onClick={()=>run('demo',post())} disabled={busy}>Replay sample outage <ArrowRight size={15}/></button></div>
+      <p><a href="https://marellavenkatadeepak.github.io/marella-portfolio/cloudpulse.mp4" target="_blank" rel="noopener noreferrer">Watch the one-minute checkout replay ↗</a> · <a href="https://github.com/marellavenkatadeepak/cloudpulse/blob/main/INCIDENT_WORKBENCH.md" target="_blank" rel="noopener noreferrer">Transcript</a></p>
       {current?<><label>Focus service<select disabled={busy} value={id} onChange={e=>setMid(Number(e.target.value))}>
         {monitors.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}</select></label>
         <div className="srGraph">

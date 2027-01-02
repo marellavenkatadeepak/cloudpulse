@@ -1,5 +1,26 @@
 # Incident workbench
 
+[Watch the one-minute replay](https://marellavenkatadeepak.github.io/marella-portfolio/cloudpulse.mp4) · [Inspect the public checkout change](https://github.com/marellavenkatadeepak/cloudpulse-sre-demo/commit/84cb9331)
+
+### Walkthrough transcript
+
+| Time | What to look for |
+| --- | --- |
+| 00:00 | One service is down. Open the incident workbench from the monitoring dashboard. |
+| 00:06 | The dashboard uses demonstration data. The replay draws on a real change in a public test repository. |
+| 00:12 | Storefront calls Checkout. A checkout failure can affect customers even when Storefront is up. |
+| 00:18 | Choose **Replay sample outage** for a separate read-only example. |
+| 00:24 | A 200 response is followed by two 503s. An HTTP responder was reachable, ruling out complete loss of connectivity to that responder. |
+| 00:30 | Commit 84cb9331 landed at 17:47:18 UTC, shortly before the simulated 17:49 failure. Check deployment records before assigning cause. |
+| 00:36 | CodeLens flags the added 503 response and a TODO. The status change directly matches the observed symptom. |
+| 00:42 | Inspect the inverse diff. It would restore HTTP 200. No rollback is performed. |
+| 00:48 | Reproduce both revisions in staging and verify recovery with two fresh checks of the service and callers. |
+| 00:54 | Export the incident report and draft runbook for review. |
+
+The silent video shows the local frontend with synthetic dashboard and dependency data. The example report came from the project's sample handler using GitHub history and a live CodeLens request. The recording replays that captured response for repeatability. No production traffic or credentials appear.
+
+### Run the sample yourself
+
 Sign in, expand Incident workbench, then choose Replay sample outage. The replay uses synthetic checks, the public cloudpulse-sre-demo repository and a live CodeLens review. It links to a pre-created draft. It does not write any data.
 
 ## Investigate a real monitor

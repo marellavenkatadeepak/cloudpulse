@@ -18,6 +18,12 @@ CloudPulse is a defensive observability platform. It monitors HTTP endpoints saf
 
 ---
 
+## Checkout outage walkthrough
+
+[Watch the 60-second walkthrough](https://marellavenkatadeepak.github.io/marella-portfolio/cloudpulse.mp4) · [Read the transcript and reproduce the investigation](INCIDENT_WORKBENCH.md)
+
+Follow a 503 response from the service map to the candidate change, the CodeLens findings and a draft recovery plan. The video uses a local frontend with synthetic monitoring data and a captured response from the sample outage handler.
+
 ## Screenshots
 
 ![CloudPulse dashboard with synthetic monitoring data](docs/screenshots/cloudpulse-dashboard.jpg)
